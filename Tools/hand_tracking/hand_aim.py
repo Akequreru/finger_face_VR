@@ -96,6 +96,44 @@ class Calibrator:
         return False
 
 
+def measure(cap, seconds=0.5):
+    """コマ数(fps)と平均の明るさを測る。"""
+    for _ in range(3):  # 設定変更直後のコマを捨てる
+        cap.read()
+    start, frames, brightness = time.monotonic(), 0, 0.0
+    while time.monotonic() - start < seconds:
+        ok, frame = cap.read()
+        if ok:
+            frames += 1
+            brightness = float(frame.mean())
+    return frames / seconds, brightness
+
+
+def setup_exposure(cap):
+    """カメラごとに露出を決める。戻り値は表示用の説明。"""
+    def manual(value):
+        cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 0.25)  # DirectShowでは0.25が手動
+        cap.set(cv2.CAP_PROP_EXPOSURE, value)
+
+    if config.CAMERA_EXPOSURE is not None:
+        manual(config.CAMERA_EXPOSURE)
+        return f"exposure {config.CAMERA_EXPOSURE} (fixed)"
+    measure(cap, 1.5)  # 開いた直後は自動露出が落ち着いていない
+    fps, auto_brightness = measure(cap, 1.0)
+    if not config.CAMERA_AUTO_TUNE or fps >= config.CAMERA_MIN_FPS:
+        return f"auto exposure ({fps:.0f}fps)"
+    for value in config.CAMERA_EXPOSURE_CANDIDATES:
+        manual(value)
+        fps, brightness = measure(cap)
+        print(f"  exposure {value}: {fps:.0f}fps, brightness {brightness:.0f}")
+        if fps >= config.CAMERA_MIN_FPS and brightness >= auto_brightness * config.CAMERA_MIN_BRIGHTNESS_RATIO:
+            return f"exposure {value} ({fps:.0f}fps)"
+        if fps >= config.CAMERA_MIN_FPS:
+            break  # これより暗い値は明るさが足りない
+    cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 0.75)
+    return f"auto exposure (tuning failed, {fps:.0f}fps)"
+
+
 def to_px(p):
     return int(p[0] * (CANVAS_W - 1)), int(p[1] * (CANVAS_H - 1))
 
@@ -121,8 +159,10 @@ def main():
     cap = cv2.VideoCapture(args.camera, cv2.CAP_DSHOW)
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, config.FRAME_WIDTH)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, config.FRAME_HEIGHT)
+    cap.set(cv2.CAP_PROP_FPS, 30)
     if not cap.isOpened():
         raise SystemExit(f"camera {args.camera} を開けません")
+    print("camera:", setup_exposure(cap))
 
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     calib = load_calibration(args.mode)
@@ -145,6 +185,8 @@ def main():
     world_pts = None
     last_ms = -1
     fullscreen = False
+    fps = 0.0
+    prev_frame = time.monotonic()
     show_preview = True
 
     if not args.no_window:
@@ -157,6 +199,8 @@ def main():
             if not ok:
                 raise SystemExit("カメラから読み取れません")
             now = time.monotonic()
+            fps = 0.9 * fps + 0.1 / max(now - prev_frame, 1e-3)
+            prev_frame = now
             frame = cv2.flip(frame, 1)  # 鏡像にして、右に動かすと右へ行くようにする
             last_ms = max(last_ms + 1, int(now * 1000))
             image = mp.Image(image_format=mp.ImageFormat.SRGB,
@@ -251,7 +295,7 @@ def main():
                     flash = now - fire_shown_at < 0.2
                     cv2.circle(canvas, to_px(fire_pos), 30 if flash else 8,
                                (0, 0, 255), -1 if flash else 2)
-            text(canvas, f"mode={args.mode}  shots={fire_count}  lift={lift:+.2f} "
+            text(canvas, f"{fps:.0f}fps  mode={args.mode}  shots={fire_count}  lift={lift:+.2f} "
                          f"{'READY' if detector.rearm_below is None and detector.pending is None else 'WAIT'}  "
                          "[C]alibrate [V]ideo [F]ullscreen [Q]uit", 40)
             if feature is None:
@@ -275,6 +319,7 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        cap.set(cv2.CAP_PROP_AUTO_EXPOSURE, 0.75)  # 他のアプリのために自動露出へ戻す
         cap.release()
         cv2.destroyAllWindows()
         landmarker.close()

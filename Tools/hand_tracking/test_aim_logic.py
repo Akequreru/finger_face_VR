@@ -11,6 +11,7 @@ config.FIRE_MIN_RISE = 0.45  # テストは実機の調整値に左右されな�
 config.FIRE_MIN_SPEED = 1.2
 config.FIRE_WINDOW_SEC = 0.2
 config.FIRE_MIN_PEAK = -9.0
+config.FIRE_CEILING = None
 
 
 def run(lifts):
@@ -146,6 +147,21 @@ class PrefixTest(unittest.TestCase):
         slow = np.linspace(-20, 35, 30)  # 1秒かけて上げる
         shots = [d.update(i * DT, p, np.zeros(2)) for i, p in enumerate([-20] * 30 + list(slow))]
         self.assertEqual(sum(s is not None for s in shots), 0)
+
+
+class HeadroomTest(unittest.TestCase):
+    def setUp(self):
+        config.FIRE_CEILING = 1.0
+
+    def tearDown(self):
+        config.FIRE_CEILING = None
+
+    def test_small_flick_fires_when_already_pointing_up(self):
+        # 0.6から0.9へ(上がる余地0.4のうち0.3)
+        self.assertEqual(len(run([0.6] * 20 + [0.75, 0.9] + [0.9] * 10)), 1)
+
+    def test_same_small_flick_does_not_fire_from_level(self):
+        self.assertEqual(run([0.0] * 20 + [0.15, 0.3] + [0.3] * 10), [])
 
 
 class CalibrationTest(unittest.TestCase):

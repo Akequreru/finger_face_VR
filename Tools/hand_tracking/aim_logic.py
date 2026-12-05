@@ -206,7 +206,14 @@ class FireDetector:
             if t - s[0] > self._c("WINDOW_SEC"):
                 break
             rise = lift - s[1]
-            if s[0] < t and rise >= self._c("MIN_RISE") and rise / (t - s[0]) >= self._c("MIN_SPEED"):
+            # 最初から上を向いていると上がる余地が少ないので、必要な幅と速さを縮める
+            scale = 1.0
+            if self._c("CEILING") is not None:
+                headroom = self._c("CEILING") - s[1]
+                scale = min(1.0, max(self._c("HEADROOM_RATIO") * headroom / self._c("MIN_RISE"),
+                                     self._c("MIN_SCALE")))
+            if (s[0] < t and rise >= self._c("MIN_RISE") * scale
+                    and rise / (t - s[0]) >= self._c("MIN_SPEED") * scale):
                 start = s
                 break
         if start is None:
