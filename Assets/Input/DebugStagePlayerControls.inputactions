@@ -3,7 +3,7 @@
     "name": "DebugStagePlayerControls",
     "maps": [
         {
-            "name": "Player",
+            "name": "DebugStage_PC",
             "id": "35681129-767c-4df9-8287-48346cb71065",
             "actions": [
                 {
