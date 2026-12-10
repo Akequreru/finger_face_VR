@@ -28,6 +28,10 @@ py -3.11 -m venv .venv
 
 ## Unityで確認
 
+キャラの目線で撃つ場合は、`hand_aim.py --no-window`を起動して`Assets/Scenes/Test/DisplayPlayerTest.unity`を再生する。キャラは`Assets/Prefabs/DisplayPlayer.prefab`。
+
+自分のシーンで照準だけ確認する場合:
+
 1. 自分のテストシーンに空のGameObjectを作り、`HandAimReceiver`と`HandAimDebugView`を追加する
 2. `hand_aim.py --no-window`を起動してから再生する
 3. ゲーム画面で`C`を押すとキャリブレーション(`Esc`で中止)。丸を順に指で狙う
