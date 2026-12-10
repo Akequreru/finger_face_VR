@@ -30,6 +30,15 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(classify(hand((True, False, False, False))), POINT)
         self.assertEqual(classify(hand((True, True, False, False))), OTHER)
 
+    def test_fingertips_near_wrist_is_fist_even_if_fingers_look_straight(self):
+        pts = hand()
+        for finger in FINGERS:  # 指はまっすぐのまま、手首の方へ折り返す
+            base = pts[finger[0]].copy()
+            for n, i in enumerate(finger[1:], 1):
+                pts[i] = base * (1 - n * 0.15)
+        pts[4] = pts[6]
+        self.assertEqual(classify(pts), FIST)
+
     def test_bent_fingers_with_thumb_out_is_not_fist(self):
         # 指がカメラを向いた指銃
         self.assertEqual(classify(hand((False,) * 4, thumb_out=True)), OTHER)

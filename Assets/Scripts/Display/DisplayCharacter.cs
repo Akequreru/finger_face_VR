@@ -30,9 +30,11 @@ public class DisplayCharacter : MonoBehaviour
     float recoil; // 1=反動の直後、0=元の位置
     readonly Queue<Vector3> path = new Queue<Vector3>();
 
-    public bool IsMoving => path.Count > 0;
+    public bool IsMoving => heading.HasValue || path.Count > 0;
     public bool IsHiding { get; private set; }
 
+    Vector3? heading; // 歩き続ける向き。nullなら歩き続けていない
+    Vector3? dodge;   // 遮蔽物をよけている間の、ずれる向き
     float crouch; // 0=立っている、1=しゃがんでいる
     readonly List<(Transform part, Vector3 position, Vector3 scale)> parts = new List<(Transform, Vector3, Vector3)>();
     CapsuleCollider hitbox;
@@ -65,16 +67,16 @@ public class DisplayCharacter : MonoBehaviour
         Shot?.Invoke(bullet);
     }
 
-    /// <summary>その方向に、次の遮蔽物があるか。sideは-1=左、0=前、1=右。</summary>
-    public bool HasCover(int side) => NextCover(side) != null;
-
-    /// <summary>その方向の次の遮蔽物まで、自動で歩き始める。移動中も撃てる。</summary>
-    public bool MoveToCover(int side)
+    /// <summary>
+    /// その方向へ、止められるまで歩き続ける。sideは-1=左、0=前、1=右。左右は真横に進む。
+    /// 遮蔽物があれば横にずれてから、そのまま進む。床の端まで来たら止まる。移動中も撃てる。
+    /// </summary>
+    public void Walk(int side)
     {
-        var cover = NextCover(side);
-        if (cover == null) return false;
-        WalkTo(cover);
-        return true;
+        if (IsHiding) return;
+        heading = side == 0 ? transform.forward : transform.right * side;
+        dodge = null;
+        path.Clear();
     }
 
     /// <summary>
@@ -86,6 +88,7 @@ public class DisplayCharacter : MonoBehaviour
         if (hiding == IsHiding) return;
         IsHiding = hiding;
         if (!hiding) return;
+        heading = null;
         path.Clear();
         var cover = NearestCover();
         if (cover != null) WalkTo(cover);
@@ -117,23 +120,41 @@ public class DisplayCharacter : MonoBehaviour
             path.Enqueue(new Vector3(point.x, transform.position.y, point.z));
     }
 
-    /// <summary>その方向で一番近い遮蔽物。斜め45度より横にあれば左右、それ以外は前。後ろには戻らない。</summary>
-    Cover NextCover(int side)
+    /// <summary>向いた方へ進む。進む先に遮蔽物があれば、抜けられるまで横にずれる。床の端に着いたら止まる。</summary>
+    void ContinueWalking()
     {
-        Cover best = null;
-        float bestDistance = float.MaxValue;
-        foreach (var cover in FindObjectsByType<Cover>())
+        if (!heading.HasValue) return;
+        var direction = heading.Value;
+        float step = walkSpeed * Time.deltaTime;
+        var cover = CoverAhead(direction, step + bodyRadius);
+        if (cover == null) dodge = null;
+        else if (!dodge.HasValue) dodge = DodgeDirection(direction, cover);
+
+        var move = dodge ?? direction;
+        var next = transform.position + move * step;
+        if (!Physics.Raycast(next + move * bodyRadius + Vector3.up, Vector3.down, 2f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
         {
-            var local = transform.InverseTransformPoint(cover.HidePoint(transform.forward, coverStandoff));
-            if (local.z < -0.5f) continue; // 後ろ
-            bool sideways = Mathf.Abs(local.x) > Mathf.Max(local.z, 0.5f);
-            if (!sideways && local.z < 0.5f) continue; // 今いる場所
-            int coverSide = !sideways ? 0 : local.x < 0f ? -1 : 1;
-            float distance = new Vector2(local.x, local.z).magnitude;
-            if (coverSide != side || distance >= bestDistance) continue;
-            (best, bestDistance) = (cover, distance);
+            heading = null;
+            return;
         }
-        return best;
+        transform.position = next;
+    }
+
+    /// <summary>前へ進むときは、遮蔽物の端が近い側へ。横へ進むときは、後ろには戻れないので前へ。</summary>
+    Vector3 DodgeDirection(Vector3 direction, Cover cover)
+    {
+        if (Mathf.Abs(Vector3.Dot(direction, transform.forward)) < 0.5f) return transform.forward;
+        bool left = Vector3.Dot(transform.position - cover.Bounds.center, transform.right) < 0f;
+        return left ? -transform.right : transform.right;
+    }
+
+    Cover CoverAhead(Vector3 direction, float distance)
+    {
+        // 体より少し太い球を、腰の高さで進む先へ飛ばして調べる
+        foreach (var hit in Physics.SphereCastAll(transform.position + Vector3.up * 0.6f, bodyRadius + 0.05f, direction, distance))
+            if (hit.collider.TryGetComponent<Cover>(out var cover)) return cover;
+        return null;
     }
 
     void FollowPath()
@@ -159,6 +180,7 @@ public class DisplayCharacter : MonoBehaviour
 
     void Update()
     {
+        ContinueWalking();
         FollowPath();
         recoil = Mathf.MoveTowards(recoil, 0f, Time.deltaTime / recoilRecoverSeconds);
         Crouch();

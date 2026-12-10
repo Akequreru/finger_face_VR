@@ -29,11 +29,20 @@ def thumb_gap(world_pts):
     return float(np.linalg.norm(tip - pip) / max(np.linalg.norm(mcp - wrist), 1e-9))
 
 
+def reach(world_pts, finger):
+    """指先が手首からどれだけ離れているか(手首→指の付け根との比)。握ると1より小さい。"""
+    base, tip, wrist = (np.array(world_pts[i], dtype=float) for i in (finger[0], finger[-1], WRIST))
+    return float(np.linalg.norm(tip - wrist) / max(np.linalg.norm(base - wrist), 1e-9))
+
+
 def classify(world_pts):
     """親指はグーの確認にだけ使う(パーや指さしでは形のばらつきが大きいため)。"""
     values = [straightness(world_pts, f) for f in FINGERS]
     straight = [v >= config.FINGER_STRAIGHT for v in values]
     bent = [v <= config.FINGER_BENT for v in values]
+    if (thumb_gap(world_pts) <= config.FIST_REACH_THUMB_MAX
+            and all(reach(world_pts, f) <= config.FIST_REACH_MAX for f in FINGERS)):
+        return FIST
     if all(straight):
         return OPEN
     if all(bent):

@@ -23,8 +23,8 @@ public class DisplayHandInput : MonoBehaviour
         var move = receiver.Move;
         if (receiver.IsCommandMode)
         {
-            // 手を倒した瞬間に一度だけ指示する。あとはキャラが自分で歩く
-            if (move != HandMove.Stop && move != lastMove) character.MoveToCover(Side(move));
+            // 手を倒した瞬間に一度だけ指示する。あとはグーを出すまでキャラが歩き続ける
+            if (move != HandMove.Stop && move != lastMove) character.Walk(Side(move));
         }
         else if (receiver.HasHand && !receiver.IsHideMode) character.AimAt(receiver.Aim);
         lastMove = move;
@@ -34,8 +34,7 @@ public class DisplayHandInput : MonoBehaviour
     {
         if (receiver.IsHideMode) DrawHiding();
         if (!receiver.IsCommandMode) return;
-        CommandModeOverlay.Draw(receiver.Move, character.HasCover(-1), character.HasCover(0), character.HasCover(1),
-            character.IsMoving);
+        CommandModeOverlay.Draw(receiver.Move, character.IsMoving);
     }
 
     void DrawHiding()
