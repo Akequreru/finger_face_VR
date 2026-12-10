@@ -89,27 +89,56 @@ public static class VRTestSceneBuilder
 
     static void SetupCombat(XROrigin rig, Camera cam)
     {
-        if (Object.FindAnyObjectByType<GazeAimer>(FindObjectsInactive.Include) != null) return;
+        // 既にあれば使い回し、足りないコンポーネントだけ追加する（後からスクリプトが増えても再実行で反映できる）
+        var existingAimer = Object.FindAnyObjectByType<GazeAimer>(FindObjectsInactive.Include);
+        GameObject go;
+        if (existingAimer != null)
+        {
+            go = existingAimer.gameObject;
+        }
+        else
+        {
+            go = new GameObject(CombatObjectName);
+            Undo.RegisterCreatedObjectUndo(go, "Create VR Combat");
+            go.transform.SetParent(rig.transform, false);
+        }
 
-        var go = new GameObject(CombatObjectName);
-        Undo.RegisterCreatedObjectUndo(go, "Create VR Combat");
-        go.transform.SetParent(rig.transform, false);
+        var aimer = GetOrAdd<GazeAimer>(go, out bool added);
+        if (added) aimer.head = cam != null ? cam.transform : null;
 
-        var aimer = go.AddComponent<GazeAimer>();
-        aimer.head = cam != null ? cam.transform : null;
+        var attack = GetOrAdd<VRAttackController>(go, out added);
+        if (added)
+        {
+            attack.aimer = aimer;
+            attack.attackAction = FindActionReference("XRI Right Interaction", "Activate");
+            if (attack.attackAction == null)
+                Debug.LogWarning("[VRTestSceneBuilder] 右トリガーの入力（XRI Right Interaction/Activate）が見つからないため、ボタン攻撃は未設定です。");
+        }
 
-        var attack = go.AddComponent<VRAttackController>();
-        attack.aimer = aimer;
-        attack.attackAction = FindActionReference("XRI Right Interaction", "Activate");
-        if (attack.attackAction == null)
-            Debug.LogWarning("[VRTestSceneBuilder] 右トリガーの入力（XRI Right Interaction/Activate）が見つからないため、ボタン攻撃は未設定です。");
+        var reticle = GetOrAdd<GazeReticle>(go, out added);
+        if (added)
+        {
+            reticle.aimer = aimer;
+            reticle.attack = attack;
+        }
 
-        var reticle = go.AddComponent<GazeReticle>();
-        reticle.aimer = aimer;
-        reticle.attack = attack;
+        var indicator = GetOrAdd<OffscreenTargetIndicator>(go, out added);
+        if (added) indicator.aimer = aimer;
 
-        var indicator = go.AddComponent<OffscreenTargetIndicator>();
-        indicator.aimer = aimer;
+        var recenter = GetOrAdd<VRRecenter>(go, out added);
+        if (added) recenter.origin = rig;
+    }
+
+    static T GetOrAdd<T>(GameObject go, out bool added) where T : Component
+    {
+        var c = go.GetComponent<T>();
+        added = c == null;
+        if (added)
+        {
+            c = Undo.AddComponent<T>(go);
+            Debug.Log($"[VRTestSceneBuilder] {typeof(T).Name} を追加しました。");
+        }
+        return c;
     }
 
     static InputActionReference FindActionReference(string mapName, string actionName)
