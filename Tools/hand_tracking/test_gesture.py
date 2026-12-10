@@ -1,0 +1,100 @@
+import math
+import unittest
+
+import numpy as np
+
+from gesture import FINGERS, FIST, FORWARD, LEFT, OPEN, OTHER, POINT, RIGHT, STOP, Gesture, classify
+
+
+def hand(extended=(True, True, True, True), forward=0.0, side=0.0):
+    """指定した指を伸ばし、前にforward度、右にside度傾けた手。"""
+    f, s = math.radians(forward), math.radians(side)
+    up = np.array([math.sin(s), -math.cos(s) * math.cos(f), -math.cos(s) * math.sin(f)])
+    pts = np.zeros((21, 3))
+    for n, (finger, straight) in enumerate(zip(FINGERS, extended)):
+        base = up * 0.09 + np.array([(n - 1) * 0.02, 0, 0])
+        steps = [up, up, up] if straight else [up, np.array([0, 0, 1.0]), -up]  # 曲げた指は折り返す
+        pts[finger[0]] = base
+        for i, step in zip(finger[1:], steps):
+            base = base + step * 0.03
+            pts[i] = base
+    pts[9] = up * 0.09
+    return pts
+
+
+class ClassifyTest(unittest.TestCase):
+    def test_shapes(self):
+        self.assertEqual(classify(hand()), OPEN)
+        self.assertEqual(classify(hand((False,) * 4)), FIST)
+        self.assertEqual(classify(hand((True, False, False, False))), POINT)
+        self.assertEqual(classify(hand((True, True, False, False))), OTHER)
+
+
+class GestureTest(unittest.TestCase):
+    def run_for(self, gesture, pts, start, seconds=0.5):
+        for i in range(int(seconds * 30)):
+            gesture.update(start + i / 30, pts)
+        return start + seconds
+
+    def test_tilting_forward_moves_and_standing_up_stops(self):
+        g = Gesture()
+        t = self.run_for(g, hand(), 0)
+        self.assertEqual((g.pose, g.move), (OPEN, STOP))
+        t = self.run_for(g, hand(forward=40), t)
+        self.assertEqual(g.move, FORWARD)
+        self.run_for(g, hand(), t)
+        self.assertEqual(g.move, STOP)
+
+    def test_tilting_sideways_is_enough(self):
+        for side, expected in ((-35, LEFT), (35, RIGHT)):
+            g = Gesture()
+            t = self.run_for(g, hand(), 0)
+            t = self.run_for(g, hand(side=side), t)
+            self.assertEqual(g.move, expected)
+            self.run_for(g, hand(), t)
+            self.assertEqual(g.move, STOP)
+
+    def test_stronger_direction_wins(self):
+        for pts, expected in ((hand(forward=50, side=27), FORWARD), (hand(forward=27, side=45), RIGHT)):
+            g = Gesture()
+            t = self.run_for(g, hand(), 0)
+            self.run_for(g, pts, t)
+            self.assertEqual(g.move, expected)
+
+    def test_side_is_relative_to_how_the_hand_was_raised(self):
+        g = Gesture()
+        t = self.run_for(g, hand(side=15), 0)  # 少し右に傾けて出す
+        self.run_for(g, hand(side=30), t)
+        self.assertEqual(g.move, STOP)
+
+    def test_neutral_depends_on_camera_angle(self):
+        g = Gesture()
+        t = self.run_for(g, hand(forward=-30), 0)  # 下のカメラからは奥に倒れて見える
+        self.run_for(g, hand(forward=10), t)
+        self.assertEqual(g.move, FORWARD)
+
+    def test_fist_stops(self):
+        g = Gesture()
+        t = self.run_for(g, hand(), 0)
+        t = self.run_for(g, hand(forward=40), t)
+        self.run_for(g, hand((False,) * 4, forward=40), t)
+        self.assertEqual((g.pose, g.move), (FIST, STOP))
+
+    def test_leaves_open_quickly_even_while_the_shape_wavers(self):
+        g = Gesture()
+        t = self.run_for(g, hand(), 0)
+        shapes = [hand((True, False, False, False)), hand((True, True, False, False))]  # 指さしと中途半端な形
+        for i in range(5):  # 約0.17秒
+            g.update(t + i / 30, shapes[i % 2])
+        self.assertNotEqual(g.pose, OPEN)
+
+    def test_one_bad_frame_is_ignored(self):
+        g = Gesture()
+        t = self.run_for(g, hand(), 0)
+        t = self.run_for(g, hand(forward=40), t)
+        g.update(t, hand((False,) * 4))
+        self.assertEqual((g.pose, g.move), (OPEN, FORWARD))
+
+
+if __name__ == "__main__":
+    unittest.main()

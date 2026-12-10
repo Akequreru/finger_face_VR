@@ -18,6 +18,7 @@ from mediapipe.tasks import python as mp_python
 from mediapipe.tasks.python import vision
 
 import config
+import gesture
 from aim_logic import Calibration, FireDetector, HandSelector, MedianFilter, Smoother, pitch_deg, aim_feature, finger_lift, set_camera_position
 
 HERE = Path(__file__).resolve().parent
@@ -241,6 +242,19 @@ def text(canvas, s, y, color=(255, 255, 255)):
     cv2.putText(canvas, s, (20, y), cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
 
 
+def draw_gesture(canvas, g):
+    """手の形と移動の指示を左下に大きく表示する。"""
+    text(canvas, f"hand: {g.pose.upper()}", CANVAS_H - 140)
+    text(canvas, f"move: {g.move.upper()}", CANVAS_H - 105, (0, 255, 255) if g.move != gesture.STOP else (255, 255, 255))
+    if g.pose == gesture.OPEN:
+        text(canvas, f"tilt {g.tilt:+.0f}  side {g.side:+.0f}", CANVAS_H - 70)
+    arrow = {gesture.FORWARD: (0, -1), gesture.LEFT: (-0.7, -0.7), gesture.RIGHT: (0.7, -0.7)}.get(g.move)
+    if arrow:
+        start = (330, CANVAS_H - 60)
+        end = (int(start[0] + arrow[0] * 90), int(start[1] + arrow[1] * 90))
+        cv2.arrowedLine(canvas, start, end, (0, 255, 255), 8, tipLength=0.35)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--camera", type=int, default=config.CAMERA_INDEX)
@@ -284,6 +298,7 @@ def main():
     pitch_median = MedianFilter()
     last_fire = -1e9
     selector = HandSelector()
+    hand_gesture = gesture.Gesture()
     session = int(time.time())  # Unity側がPythonの再起動を見分けるため
     fire_count = 0
     fire_pos = np.array([0.5, 0.5])
@@ -344,12 +359,16 @@ def main():
                 aim = smoother.add(now, calib.apply(feature_median.add(feature)))
                 raw_lift = finger_lift(image_pts, aspect)
                 lift = float(lift_median.add(raw_lift))
+                hand_gesture.update(now, world_pts)
                 if calibrator is None:
                     hit = detector.update(now, lift, aim)
                     if config.PITCH_FIRE_ENABLED:
                         pitch_hit = pitch_detector.update(now, float(pitch_median.add(pitch)), aim)
                         if hit is None:
                             hit = pitch_hit
+                    # パーやグーの手を起こす動きで撃たないようにする
+                    if hand_gesture.pose in (gesture.OPEN, gesture.FIST):
+                        hit = None
                     if button:  # ボタンは今の狙いに撃つ
                         hit = aim
                     # ボタンや2つの判定が続けて反応しないようにする
@@ -361,6 +380,7 @@ def main():
                         fire_pos = hit
                         fire_shown_at = now
             elif now - last_seen > config.LOST_RESET_SEC:
+                hand_gesture.reset()
                 smoother.reset()
                 feature_median.reset()
                 lift_median.reset()
@@ -401,6 +421,8 @@ def main():
                 "calibX": calibrator.target[0] if calibrator else 0.0,
                 "calibY": calibrator.target[1] if calibrator else 0.0,
                 "calibRecording": bool(calibrator and now >= calibrator.start),
+                "pose": hand_gesture.pose,  # openならUnityは移動指示モードになる
+                "move": hand_gesture.move,
             }).encode(), (config.UDP_HOST, config.UDP_PORT))
 
             if args.no_window:
@@ -436,6 +458,8 @@ def main():
                 text(canvas, "[L]start recording", 160, (128, 128, 128))
             if feature is None:
                 text(canvas, "NO HAND", 120, (0, 0, 255))
+            elif calibrator is None:
+                draw_gesture(canvas, hand_gesture)
 
             cv2.imshow(WINDOW, canvas)
             key = cv2.waitKey(1) & 0xFF

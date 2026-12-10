@@ -52,7 +52,7 @@ public class HandAimDebugView : MonoBehaviour
             return;
         }
 
-        if (receiver.HasHand) DrawReticle(receiver.Aim);
+        if (receiver.HasHand && !receiver.IsCommandMode) DrawReticle(receiver.Aim);
     }
 
     /// <summary>中心を空けた＋に四角を重ね、真ん中に点を打つ。薄い黒のふちで、明るい背景でも見えるようにする。</summary>
