@@ -973,6 +973,7 @@ GameObject:
   - component: {fileID: 1252276939}
   - component: {fileID: 1252276938}
   - component: {fileID: 1252276937}
+  - component: {fileID: 1252276941}
   m_Layer: 0
   m_Name: VR Combat
   m_TagString: Untagged
@@ -1029,6 +1030,10 @@ MonoBehaviour:
   aimer: {fileID: 1252276940}
   attack: {fileID: 1252276939}
   distance: 1
+  matchDepth: 1
+  minDepth: 0.5
+  maxDepth: 50
+  depthFollowSpeed: 15
   crossSize: 0.03
   lineThickness: 0.003
   gaugeRadius: 0.025
@@ -1075,11 +1080,32 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GazeAimer
   head: {fileID: 2103598173}
   aimAngle: 5
+  keepAngleMultiplier: 1.3
   maxDistance: 1000
   requireLineOfSight: 1
   obstacleMask:
     serializedVersion: 2
     m_Bits: 4294967295
+--- !u!114 &1252276941
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1252276935}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fb53a904543af4b85bbe60dda8fe1e41, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::VRRecenter
+  origin: {fileID: 2103598182}
+  anchor: {fileID: 0}
+  fixEyeHeight: 1
+  eyeHeight: 1.4
+  recenterOnStart: 1
+  startDelay: 0.5
+  recenterAction: {fileID: 0}
+  debugKey: 65
 --- !u!1 &1277439178
 GameObject:
   m_ObjectHideFlags: 0
@@ -2045,6 +2071,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1717954561962503726, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
   m_PrefabInstance: {fileID: 2103598172}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &2103598182 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1178791450436251564, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
+  m_PrefabInstance: {fileID: 2103598172}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e0cb9aa70a22847b5925ee5f067c10a9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
