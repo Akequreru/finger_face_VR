@@ -38,14 +38,24 @@ def finger_lift(image_pts, aspect):
     return float(-finger_offset(image_pts, aspect)[1])
 
 
+_ABOVE_CAMERA = {name: getattr(config, name) for name in config.BELOW_CAMERA}
+
+
+def set_camera_position(below):
+    """カメラが画面の下か上かに合わせて、configの値を切り替える。"""
+    for name, value in (config.BELOW_CAMERA if below else _ABOVE_CAMERA).items():
+        setattr(config, name, value)
+
+
 def aim_feature(image_pts, aspect, mode):
     """画面座標に変換する前の2次元の特徴量。image_ptsは21点の(x, y, z)。"""
     position = np.array(image_pts[config.AIM_LANDMARK][:2], dtype=float)
     if mode == "tip":
         return position
     if mode == "mid":
-        return (np.array(image_pts[INDEX_MCP][:2], dtype=float)
-                + np.array(image_pts[INDEX_TIP][:2], dtype=float)) / 2
+        base = np.array(image_pts[INDEX_MCP][:2], dtype=float)
+        tip = np.array(image_pts[INDEX_TIP][:2], dtype=float)
+        return base + config.AIM_TIP_WEIGHT * (tip - base)
     if mode == "dir":
         return finger_offset(image_pts, aspect)
     if mode == "mix":

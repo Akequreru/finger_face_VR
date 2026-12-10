@@ -20,14 +20,17 @@ py -3.11 -m venv .venv
 - `F`で全画面にしてから`C`でキャリブレーション(結果はモードごとに保存)
 - 人差し指を素早く跳ね上げると発射(戻さなくてよい。ゆっくり上げると狙いが動くだけ)
 - `V`でカメラ映像の表示/非表示を切り替え
+- カメラが画面の上か下かはキャリブレーションで自動判定する(間違うときは`--above` / `--below`で指定)。カメラを動かしたらキャリブレーションし直す
+- macOSでは左手デバイス(ELECOM VR Remote)の曲送り・曲戻しボタンでも発射できる。ボタンは`config.py`の`REMOTE_FIRE_BUTTONS`で変更(`key_check.py`で調べる)
 - 閾値は`config.py`で調整
-- `--log`を付けると手の座標を`lift_log_日時.csv`に記録(発射の調整用)。撃ったつもりの瞬間にもう片方の手でスペースキーを押すと印が付く
+- `L`で手の座標の記録を開始・保存(`lift_log_日時.csv`、発射の調整用)。`R`で今の記録を捨てて取り直す。撃ったつもりの瞬間にもう片方の手でスペースキー(か左手デバイスの発射ボタン)を押すと印が付く。記録中はボタンで発射しない。`--log`を付けると起動と同時に記録する
 - テスト: `.venv\Scripts\python -m unittest`
 
 ## Unityで確認
 
 1. 自分のテストシーンに空のGameObjectを作り、`HandAimReceiver`と`HandAimDebugView`を追加する
 2. `hand_aim.py --no-window`を起動してから再生する
+3. ゲーム画面で`C`を押すとキャリブレーション(`Esc`で中止)。丸を順に指で狙う
 
 ゲーム画面とキャリブレーション画面の縦横比が違っても、座標は0〜1なので画面全体に引き伸ばして対応します。
 
@@ -35,3 +38,6 @@ py -3.11 -m venv .venv
 
 `session`, `hasHand`, `aimX`, `aimY`, `fireCount`, `fireX`, `fireY`(座標は左上が0,0)。
 発射は`fireCount`の増加で判定します。
+キャリブレーション中は`calibStep`が1〜5になり、`calibX`, `calibY`の位置に丸を表示します(`calibRecording`は記録中)。
+
+Unity → Python は UDP 127.0.0.1:5006 に`calibrate`か`cancel`の文字列を送ります。

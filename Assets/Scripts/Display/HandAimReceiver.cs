@@ -11,10 +11,19 @@ using UnityEngine;
 public class HandAimReceiver : MonoBehaviour
 {
     [SerializeField] int port = 5005;
+    [SerializeField] int commandPort = 5006;
     [SerializeField] float timeoutSeconds = 0.5f;
 
     public bool HasHand { get; private set; }
     public Vector2 Aim { get; private set; } = new Vector2(0.5f, 0.5f);
+
+    /// <summary>キャリブレーションの何点目か(1〜5)。0ならキャリブレーション中でない。</summary>
+    public int CalibrationStep { get; private set; }
+    public bool IsCalibrating => CalibrationStep > 0;
+    /// <summary>今狙う丸の位置(ビューポート座標)。</summary>
+    public Vector2 CalibrationTarget { get; private set; }
+    /// <summary>丸を狙う姿勢を記録している間はtrue。</summary>
+    public bool CalibrationRecording { get; private set; }
 
     /// <summary>発射されたとき。引数は着弾点(ビューポート座標)。</summary>
     public event Action<Vector2> Fired;
@@ -27,12 +36,25 @@ public class HandAimReceiver : MonoBehaviour
         public float aimX, aimY;
         public int fireCount;
         public float fireX, fireY;
+        public int calibStep;
+        public float calibX, calibY;
+        public bool calibRecording;
     }
 
     UdpClient client;
     int session;
     int fireCount;
     float lastReceived;
+
+    public void StartCalibration() => Send("calibrate");
+    public void CancelCalibration() => Send("cancel");
+
+    void Send(string command)
+    {
+        if (client == null) return;
+        var bytes = Encoding.UTF8.GetBytes(command);
+        client.Send(bytes, bytes.Length, new IPEndPoint(IPAddress.Loopback, commandPort));
+    }
 
     void OnEnable()
     {
@@ -52,6 +74,7 @@ public class HandAimReceiver : MonoBehaviour
         client?.Close();
         client = null;
         HasHand = false;
+        CalibrationStep = 0;
     }
 
     void Update()
@@ -74,7 +97,11 @@ public class HandAimReceiver : MonoBehaviour
             if (packet != null) Apply(packet);
         }
 
-        if (Time.unscaledTime - lastReceived > timeoutSeconds) HasHand = false;
+        if (Time.unscaledTime - lastReceived > timeoutSeconds)
+        {
+            HasHand = false;
+            CalibrationStep = 0;
+        }
     }
 
     void Apply(Packet p)
@@ -82,6 +109,9 @@ public class HandAimReceiver : MonoBehaviour
         lastReceived = Time.unscaledTime;
         HasHand = p.hasHand;
         Aim = new Vector2(p.aimX, 1f - p.aimY);
+        CalibrationStep = p.calibStep;
+        CalibrationTarget = new Vector2(p.calibX, 1f - p.calibY);
+        CalibrationRecording = p.calibRecording;
 
         // 接続直後やPython再起動直後は、過去の発射数を取り込むだけにする
         if (p.session != session)

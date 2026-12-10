@@ -14,6 +14,13 @@ CAMERA_MIN_BRIGHTNESS_RATIO = 0.5  # 暗くなりすぎると手を見失うた�
 CAMERA_EXPOSURE = None        # 数値を入れると自動調整せずその値に固定
 UDP_HOST = "127.0.0.1"
 UDP_PORT = 5005
+UDP_COMMAND_PORT = 5006       # Unityからの命令(キャリブレーション開始など)を受けるポート
+
+# --- 左手デバイス(ボタンでも発射できる。macOSのみ) ---
+REMOTE_VENDOR_ID = 0x045E     # ELECOM VR Remote
+REMOTE_PRODUCT_ID = 0x0040
+# 発射に使うボタン(page, usage)。key_check.pyで調べる。空にすると使わない
+REMOTE_FIRE_BUTTONS = [(0x0C, 0xB5), (0x0C, 0xB6)]  # 曲送り、曲戻し
 
 # --- 手の認識(MediaPipe) ---
 # 下げると見失いにくいが、手でないものを拾いやすい。指が正面を向くと信頼度が下がる
@@ -21,7 +28,7 @@ DETECT_CONFIDENCE = 0.3
 TRACK_CONFIDENCE = 0.3
 
 # --- 手の選択 ---
-MAX_HANDS = 2                 # 検出する手の数。この中から1つを追う
+MAX_HANDS = 1                 # 検出する手の数。2以上にすると、手が1つのとき毎コマ残りを探すので遅くなる(30→15fps)
 HAND_MAX_JUMP = 0.2           # 1フレームでこれ以上離れた手は別の手とみなす
 HAND_MIN_SIZE = 0.05          # これより小さく映る手(遠くの人など)は無視
 HAND_KEEP_SEC = 0.7           # 見失ってもこの間は別の手に乗り換えない
@@ -33,6 +40,7 @@ HAND_KEEP_SEC = 0.7           # 見失ってもこの間は別の手に乗り換
 AIM_MODE = "mid"
 MIX_DIR_WEIGHT = 0.15          # mixでの角度の効き。大きいほど傾きで大きく動く。変えたら再キャリブレーション
 AIM_LANDMARK = 5              # tipで使う点。5=人差し指の付け根 / 8=指先。変えたら再キャリブレーション
+AIM_TIP_WEIGHT = 0.5           # midでの指先の重み。0=付け根だけ / 0.5=中点 / 1=指先だけ。変えたら再キャリブレーション
 # One Euro Filter (単位は画面幅=1)
 SMOOTH_MIN_CUTOFF = 0.8       # 静止時の揺れを抑える。小さいほど揺れないが遅れる
 SMOOTH_BETA = 4.0             # 動かしたときの追従。大きいほど遅れない
@@ -49,7 +57,7 @@ FIRE_MIN_PEAK = 0.3           # 跳ね上げ後、指先が付け根よりこれ
 FIRE_CEILING = 1.0            # 指先の高さの上限の目安
 FIRE_HEADROOM_RATIO = 0.6     # 余地のうち、これだけ上がれば発射
 FIRE_MIN_SCALE = 0.4          # 縮めすぎない(認識のブレで撃たない)ための下限
-FIRE_COOLDOWN_SEC = 0.3
+FIRE_COOLDOWN_SEC = 0.4       # 次に撃てるまでの時間
 FIRE_REARM = 0.12             # 発射前の高さ+この値まで戻ったら再発射可
 FIRE_REARM_DROP = 0.1         # または、一番高い位置からこれだけ下げれば再発射可
 FIRE_REQUIRE_RETURN = False    # True: 跳ね上げて戻したら発射 / False: 跳ね上げた瞬間に発射
@@ -60,15 +68,24 @@ FIRE_AIM_BACKTRACK_SEC = 0.15 # 跳ね始めからさらに遡って着弾点を
 # 3次元の角度(度)でも跳ね上げを見る。画面の上の方を狙うと指がカメラを向き、
 # 画面上の高さでは跳ね上げが見えなくなるため。どちらかが反応したら発射。
 # 角度は1コマだけ大きく飛ぶので、3コマの中央値にしてから判定する。
+# 下の値は、カメラ位置や撃つ人を変えた15本の記録に合わせたもの。
 # ここに無い項目は上の FIRE_ と同じ値を使う。
 PITCH_FIRE_ENABLED = True
-PITCH_FIRE_MIN_RISE = 45.0    # 最低の上がり幅(度)。撃たない記録では最大37度
-PITCH_FIRE_MIN_SPEED = 450.0  # 最低の速さ(度/秒)
-PITCH_FIRE_MIN_PEAK = 20.0    # 跳ね上げ後、指が水平より20度以上上を向いていること(下向きからの振り上げを除く)
-PITCH_FIRE_REARM = 15.0
-PITCH_FIRE_REARM_DROP = 15.0
+PITCH_FIRE_MIN_RISE = 8.0     # 最低の上がり幅(度)。下げると撃ちやすいが、勝手に撃ちやすい
+PITCH_FIRE_MIN_SPEED = 100.0  # 最低の速さ(度/秒)
+PITCH_FIRE_MIN_PEAK = 35.0    # 跳ね上げ後、指が水平より35度以上上を向いていること(狙いを動かしただけでは撃たないように)
+PITCH_FIRE_REARM = 5.0
+PITCH_FIRE_REARM_DROP = 5.0
 PITCH_FIRE_REQUIRE_RETURN = False
 PITCH_FIRE_CEILING = None     # 角度では縮めない
+
+# カメラが画面の下にあるかは、キャリブレーションで中央を狙ったときの指の「上がり幅」で自動判定する。
+# 下から見上げると指がはっきり上向きに映る。--below / --above で指定もできる
+BELOW_MIN_LIFT = 0.4          # これ以上なら下にあるとみなす
+# カメラが下のときに上書きする値。下から見上げると指の傾きが画像に出にくい
+BELOW_CAMERA = {
+    "AIM_TIP_WEIGHT": 1.0,    # 指先の動きで照準が大きく動くようにする
+}
 
 LOST_RESET_SEC = 0.2          # 手を見失ったら履歴を捨てるまでの時間
 

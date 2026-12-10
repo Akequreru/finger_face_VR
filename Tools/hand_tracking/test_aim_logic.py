@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 
 import config
-from aim_logic import Calibration, FireDetector, Smoother, finger_lift, HandSelector, MedianFilter
+from aim_logic import Calibration, FireDetector, Smoother, finger_lift, HandSelector, MedianFilter, set_camera_position
 
 DT = 1 / 30
 config.FIRE_REQUIRE_RETURN = False  # 戻り判定はReturnTestで確認する
@@ -162,6 +162,18 @@ class HeadroomTest(unittest.TestCase):
 
     def test_same_small_flick_does_not_fire_from_level(self):
         self.assertEqual(run([0.0] * 20 + [0.15, 0.3] + [0.3] * 10), [])
+
+
+class CameraPositionTest(unittest.TestCase):
+    def tearDown(self):
+        set_camera_position(False)
+
+    def test_switches_and_restores(self):
+        above = config.AIM_TIP_WEIGHT
+        set_camera_position(True)
+        self.assertEqual(config.AIM_TIP_WEIGHT, config.BELOW_CAMERA["AIM_TIP_WEIGHT"])
+        set_camera_position(False)
+        self.assertEqual(config.AIM_TIP_WEIGHT, above)
 
 
 class CalibrationTest(unittest.TestCase):
