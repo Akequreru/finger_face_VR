@@ -210,7 +210,7 @@ class Recorder:
             self.path = self.folder / f"{stem}_{n}.csv"
         self.file = open(self.path, "w")
         self.file.write("time,hand,lift,shots,raw,detected,pitch,mark,"
-                        + ",".join(f"{k}{i}{a}" for k in ("p", "w") for i in range(21) for a in "xyz") + "\n")
+                        + ",".join(f"{k}{i}{a}" for k in ("p", "w") for i in range(21) for a in "xyz") + ",pose\n")
         self.mark = 0
         print("記録開始:", self.path.name)
 
@@ -336,6 +336,13 @@ def main():
                     calibrator = Calibrator(now)
                 elif command == "cancel":
                     calibrator = None
+                elif command == "record":
+                    if recorder.recording:
+                        recorder.stop()
+                    else:
+                        recorder.start()
+                elif command == "mark" and recorder.recording:
+                    recorder.mark += 1
 
             button = buttons is not None and buttons.pressed()
             if button and recorder.recording:
@@ -407,7 +414,8 @@ def main():
 
             if recorder.recording:
                 recorder.write(f"{now:.3f},{int(feature is not None)},{lift:.3f},{fire_count},{raw_lift:.3f},{len(hands)},{pitch:.1f},{recorder.mark},"
-                          + ",".join(f"{v:.4f}" for pts in (image_pts, world_pts) for p in (pts or [(0, 0, 0)] * 21) for v in p) + "\n")
+                          + ",".join(f"{v:.4f}" for pts in (image_pts, world_pts) for p in (pts or [(0, 0, 0)] * 21) for v in p)
+                          + f",{hand_gesture.pose}\n")
 
             # 座標は画面の左上が(0,0)、右下が(1,1)
             sock.sendto(json.dumps({
@@ -423,6 +431,8 @@ def main():
                 "calibRecording": bool(calibrator and now >= calibrator.start),
                 "pose": hand_gesture.pose,  # openならUnityは移動指示モードになる
                 "move": hand_gesture.move,
+                "recording": recorder.recording,
+                "marks": recorder.mark,
             }).encode(), (config.UDP_HOST, config.UDP_PORT))
 
             if args.no_window:

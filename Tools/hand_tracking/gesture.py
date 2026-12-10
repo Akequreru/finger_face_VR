@@ -6,6 +6,9 @@ import numpy as np
 import config
 
 WRIST = 0
+THUMB_TIP = 4
+INDEX_MCP = 5
+INDEX_PIP = 6
 MIDDLE_MCP = 9
 FINGERS = [(5, 6, 7, 8), (9, 10, 11, 12), (13, 14, 15, 16), (17, 18, 19, 20)]  # 人差し指〜小指(付け根→指先)
 
@@ -20,15 +23,22 @@ def straightness(world_pts, finger):
     return float(np.linalg.norm(p[-1] - p[0]) / max(length, 1e-9))
 
 
+def thumb_gap(world_pts):
+    """親指の先が人差し指からどれだけ離れているか。畳むと小さい。"""
+    tip, pip, mcp, wrist = (np.array(world_pts[i], dtype=float) for i in (THUMB_TIP, INDEX_PIP, INDEX_MCP, WRIST))
+    return float(np.linalg.norm(tip - pip) / max(np.linalg.norm(mcp - wrist), 1e-9))
+
+
 def classify(world_pts):
-    """親指は使わない(形のばらつきが大きいため)。"""
+    """親指はグーの確認にだけ使う(パーや指さしでは形のばらつきが大きいため)。"""
     values = [straightness(world_pts, f) for f in FINGERS]
     straight = [v >= config.FINGER_STRAIGHT for v in values]
     bent = [v <= config.FINGER_BENT for v in values]
     if all(straight):
         return OPEN
     if all(bent):
-        return FIST
+        # 指がカメラを向いた指銃も4本とも曲がって見えるので、親指で区別する
+        return FIST if thumb_gap(world_pts) <= config.FIST_THUMB_MAX else OTHER
     if straight[0] and all(bent[1:]):
         return POINT
     return OTHER
@@ -63,6 +73,8 @@ class Gesture:
 
     def update(self, t, world_pts):
         pose = classify(world_pts)
+        if self.pose == FIST and pose != POINT and thumb_gap(world_pts) <= config.FIST_THUMB_RELEASE:
+            pose = FIST
         forward, side = hand_angles(world_pts)
         if pose != self._candidate:
             self._candidate, self._since, self._samples = pose, t, []

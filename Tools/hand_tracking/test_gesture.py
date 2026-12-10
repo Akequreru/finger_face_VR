@@ -6,8 +6,8 @@ import numpy as np
 from gesture import FINGERS, FIST, FORWARD, LEFT, OPEN, OTHER, POINT, RIGHT, STOP, Gesture, classify
 
 
-def hand(extended=(True, True, True, True), forward=0.0, side=0.0):
-    """指定した指を伸ばし、前にforward度、右にside度傾けた手。"""
+def hand(extended=(True, True, True, True), forward=0.0, side=0.0, thumb_out=False):
+    """指定した指を伸ばし、前にforward度、右にside度傾けた手。親指は畳むか、thumb_outで離す。"""
     f, s = math.radians(forward), math.radians(side)
     up = np.array([math.sin(s), -math.cos(s) * math.cos(f), -math.cos(s) * math.sin(f)])
     pts = np.zeros((21, 3))
@@ -19,6 +19,7 @@ def hand(extended=(True, True, True, True), forward=0.0, side=0.0):
             base = base + step * 0.03
             pts[i] = base
     pts[9] = up * 0.09
+    pts[4] = pts[6] + np.array([-0.08 if thumb_out else -0.02, 0, 0])
     return pts
 
 
@@ -28,6 +29,32 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(classify(hand((False,) * 4)), FIST)
         self.assertEqual(classify(hand((True, False, False, False))), POINT)
         self.assertEqual(classify(hand((True, True, False, False))), OTHER)
+
+    def test_bent_fingers_with_thumb_out_is_not_fist(self):
+        # 指がカメラを向いた指銃
+        self.assertEqual(classify(hand((False,) * 4, thumb_out=True)), OTHER)
+
+
+class FistHoldTest(unittest.TestCase):
+    def run_for(self, gesture, pts, start, seconds=0.5):
+        for i in range(int(seconds * 30)):
+            gesture.update(start + i / 30, pts)
+        return start + seconds
+
+    def test_stays_fist_while_thumb_is_tucked(self):
+        g = Gesture()
+        t = self.run_for(g, hand((False,) * 4), 0)
+        self.assertEqual(g.pose, FIST)
+        # 握ったままなのに指が伸びていると推定された
+        self.run_for(g, hand(), t, 2.0)
+        self.assertEqual(g.pose, FIST)
+
+    def test_opening_thumb_releases(self):
+        for fingers, expected in (((True,) * 4, OPEN), ((True, False, False, False), POINT)):
+            g = Gesture()
+            t = self.run_for(g, hand((False,) * 4), 0)
+            self.run_for(g, hand(fingers, thumb_out=True), t)
+            self.assertEqual(g.pose, expected)
 
 
 class GestureTest(unittest.TestCase):

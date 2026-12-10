@@ -19,6 +19,9 @@ public class DisplayCharacter : MonoBehaviour
     [Tooltip("遮蔽物の面からこの距離に隠れる。近すぎると銃口が壁の向こうに出る")]
     [SerializeField] float coverStandoff = 1f;
     [SerializeField] float bodyRadius = 0.45f;
+    [Tooltip("しゃがんだときの背の高さ(立っているときを1とした比率)。遮蔽物より低くする")]
+    [SerializeField] float crouchHeight = 0.5f;
+    [SerializeField] float crouchSeconds = 0.15f;
 
     /// <summary>撃ったとき。引数は飛び始めた弾。後でGameManagerが受け取る。</summary>
     public event Action<Bullet> Shot;
@@ -28,8 +31,21 @@ public class DisplayCharacter : MonoBehaviour
     readonly Queue<Vector3> path = new Queue<Vector3>();
 
     public bool IsMoving => path.Count > 0;
+    public bool IsHiding { get; private set; }
 
-    void Awake() => gunRest = gun.localPosition;
+    float crouch; // 0=立っている、1=しゃがんでいる
+    readonly List<(Transform part, Vector3 position, Vector3 scale)> parts = new List<(Transform, Vector3, Vector3)>();
+    CapsuleCollider hitbox;
+    Vector3 hitboxCenter;
+    float hitboxHeight;
+
+    void Awake()
+    {
+        gunRest = gun.localPosition;
+        foreach (Transform child in transform) parts.Add((child, child.localPosition, child.localScale));
+        hitbox = GetComponent<CapsuleCollider>();
+        if (hitbox != null) (hitboxCenter, hitboxHeight) = (hitbox.center, hitbox.height);
+    }
 
     /// <summary>銃を画面上の指定位置(ビューポート座標)へ向ける。</summary>
     public void AimAt(Vector2 viewportPoint)
@@ -57,6 +73,41 @@ public class DisplayCharacter : MonoBehaviour
     {
         var cover = NextCover(side);
         if (cover == null) return false;
+        WalkTo(cover);
+        return true;
+    }
+
+    /// <summary>
+    /// trueの間はしゃがんで隠れる。始めた瞬間に今の移動をやめて、一番近い遮蔽物の裏へ向かう。
+    /// 後ろの遮蔽物には戻らない。行ける遮蔽物がなければ、その場でしゃがむ。
+    /// </summary>
+    public void SetHiding(bool hiding)
+    {
+        if (hiding == IsHiding) return;
+        IsHiding = hiding;
+        if (!hiding) return;
+        path.Clear();
+        var cover = NearestCover();
+        if (cover != null) WalkTo(cover);
+    }
+
+    Cover NearestCover()
+    {
+        Cover best = null;
+        float bestDistance = float.MaxValue;
+        foreach (var cover in FindObjectsByType<Cover>())
+        {
+            var local = transform.InverseTransformPoint(cover.HidePoint(transform.forward, coverStandoff));
+            if (local.z < -0.5f) continue; // 後ろ
+            float distance = new Vector2(local.x, local.z).magnitude;
+            if (distance >= bestDistance) continue;
+            (best, bestDistance) = (cover, distance);
+        }
+        return best;
+    }
+
+    void WalkTo(Cover cover)
+    {
         var obstacles = new List<Bounds>();
         foreach (var c in FindObjectsByType<Cover>()) obstacles.Add(c.Bounds);
         var goal = cover.HidePoint(transform.forward, coverStandoff);
@@ -64,7 +115,6 @@ public class DisplayCharacter : MonoBehaviour
         path.Clear();
         foreach (var point in CoverPath.Find(transform.position, goal, obstacles, bodyRadius))
             path.Enqueue(new Vector3(point.x, transform.position.y, point.z));
-        return true;
     }
 
     /// <summary>その方向で一番近い遮蔽物。斜め45度より横にあれば左右、それ以外は前。後ろには戻らない。</summary>
@@ -111,6 +161,25 @@ public class DisplayCharacter : MonoBehaviour
     {
         FollowPath();
         recoil = Mathf.MoveTowards(recoil, 0f, Time.deltaTime / recoilRecoverSeconds);
-        gun.localPosition = gunRest + Vector3.back * (recoilDistance * recoil);
+        Crouch();
+        gun.localPosition = Lowered(gunRest) + Vector3.back * (recoilDistance * recoil);
     }
+
+    /// <summary>目・銃・体と当たり判定を、まとめて低くする。</summary>
+    void Crouch()
+    {
+        crouch = Mathf.MoveTowards(crouch, IsHiding ? 1f : 0f, Time.deltaTime / crouchSeconds);
+        float height = Mathf.Lerp(1f, crouchHeight, crouch);
+        foreach (var (part, position, scale) in parts)
+        {
+            part.localPosition = Lowered(position);
+            if (part.name == "Body") part.localScale = new Vector3(scale.x, scale.y * height, scale.z);
+        }
+        if (hitbox == null) return;
+        hitbox.center = Lowered(hitboxCenter);
+        hitbox.height = hitboxHeight * height;
+    }
+
+    Vector3 Lowered(Vector3 position) =>
+        new Vector3(position.x, position.y * Mathf.Lerp(1f, crouchHeight, crouch), position.z);
 }

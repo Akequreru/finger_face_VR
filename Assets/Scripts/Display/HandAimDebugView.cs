@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// 動作確認用。照準を画面に描く。
 /// Cキーでキャリブレーションを始める(Escで中止)。
+/// Rキーで手の動きの記録を開始・保存。記録中にスペースキーで印を付ける。
 /// </summary>
 [RequireComponent(typeof(HandAimReceiver))]
 public class HandAimDebugView : MonoBehaviour
@@ -28,6 +29,8 @@ public class HandAimDebugView : MonoBehaviour
         if (keyboard == null) return;
         if (keyboard.cKey.wasPressedThisFrame) receiver.StartCalibration();
         if (keyboard.escapeKey.wasPressedThisFrame) receiver.CancelCalibration();
+        if (keyboard.rKey.wasPressedThisFrame) receiver.ToggleRecording();
+        if (keyboard.spaceKey.wasPressedThisFrame) receiver.AddMark();
     }
 
     void OnFired(Vector2 point)
@@ -38,7 +41,14 @@ public class HandAimDebugView : MonoBehaviour
 
     void OnGUI()
     {
-        GUI.Label(new Rect(10, 10, 300, 20), $"hand: {receiver.HasHand}  shots: {shots}  [C] calibrate");
+        GUI.Label(new Rect(10, 10, 400, 20), $"hand: {receiver.HasHand}  shots: {shots}  [C] calibrate  [R] record");
+        if (receiver.IsRecording)
+        {
+            var previous = GUI.color;
+            GUI.color = Color.red;
+            GUI.Label(new Rect(10, 50, 400, 20), $"● REC  marks: {receiver.Marks}  [Space] mark  [R] save");
+            GUI.color = previous;
+        }
 
         if (receiver.IsCalibrating)
         {
@@ -52,7 +62,7 @@ public class HandAimDebugView : MonoBehaviour
             return;
         }
 
-        if (receiver.HasHand && !receiver.IsCommandMode) DrawReticle(receiver.Aim);
+        if (receiver.HasHand && !receiver.IsCommandMode && !receiver.IsHideMode) DrawReticle(receiver.Aim);
     }
 
     /// <summary>中心を空けた＋に四角を重ね、真ん中に点を打つ。薄い黒のふちで、明るい背景でも見えるようにする。</summary>

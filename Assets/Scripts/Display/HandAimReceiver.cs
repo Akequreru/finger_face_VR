@@ -31,6 +31,13 @@ public class HandAimReceiver : MonoBehaviour
     /// <summary>手がパーで、移動を指示している間はtrue。</summary>
     public bool IsCommandMode { get; private set; }
     public HandMove Move { get; private set; }
+    /// <summary>手がグーで、隠れる指示をしている間はtrue。</summary>
+    public bool IsHideMode { get; private set; }
+
+    /// <summary>手の動きを記録している間はtrue。</summary>
+    public bool IsRecording { get; private set; }
+    /// <summary>今の記録に付けた印の数。</summary>
+    public int Marks { get; private set; }
 
     /// <summary>発射されたとき。引数は着弾点(ビューポート座標)。</summary>
     public event Action<Vector2> Fired;
@@ -48,6 +55,8 @@ public class HandAimReceiver : MonoBehaviour
         public bool calibRecording;
         public string pose;
         public string move;
+        public bool recording;
+        public int marks;
     }
 
     UdpClient client;
@@ -57,6 +66,10 @@ public class HandAimReceiver : MonoBehaviour
 
     public void StartCalibration() => Send("calibrate");
     public void CancelCalibration() => Send("cancel");
+    /// <summary>記録を始める。記録中なら保存して終える。</summary>
+    public void ToggleRecording() => Send("record");
+    /// <summary>記録に「今おかしかった」の印を付ける。</summary>
+    public void AddMark() => Send("mark");
 
     void Send(string command)
     {
@@ -85,6 +98,7 @@ public class HandAimReceiver : MonoBehaviour
         HasHand = false;
         CalibrationStep = 0;
         IsCommandMode = false;
+        IsHideMode = false;
         Move = HandMove.Stop;
     }
 
@@ -113,6 +127,8 @@ public class HandAimReceiver : MonoBehaviour
             HasHand = false;
             CalibrationStep = 0;
             IsCommandMode = false;
+            IsHideMode = false;
+            IsRecording = false;
             Move = HandMove.Stop;
         }
     }
@@ -126,7 +142,10 @@ public class HandAimReceiver : MonoBehaviour
         CalibrationTarget = new Vector2(p.calibX, 1f - p.calibY);
         CalibrationRecording = p.calibRecording;
         IsCommandMode = p.pose == "open" && p.calibStep == 0;
+        IsHideMode = p.pose == "fist" && p.calibStep == 0;
         Move = IsCommandMode && Enum.TryParse(p.move, true, out HandMove move) ? move : HandMove.Stop;
+        IsRecording = p.recording;
+        Marks = p.marks;
 
         // 接続直後やPython再起動直後は、過去の発射数を取り込むだけにする
         if (p.session != session)
