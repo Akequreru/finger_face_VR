@@ -69,7 +69,8 @@ public class DisplayCharacter : MonoBehaviour
 
     /// <summary>
     /// その方向へ、止められるまで歩き続ける。sideは-1=左、0=前、1=右。左右は真横に進む。
-    /// 遮蔽物があれば横にずれてから、そのまま進む。床の端まで来たら止まる。移動中も撃てる。
+    /// 遮蔽物があれば横にずれてから、そのまま進む。移動中も撃てる。
+    /// 左右は、その方向の最後の遮蔽物の裏で止まる。前は、床の端まで来たら止まる。
     /// </summary>
     public void Walk(int side)
     {
@@ -131,6 +132,16 @@ public class DisplayCharacter : MonoBehaviour
         else if (!dodge.HasValue) dodge = DodgeDirection(direction, cover);
 
         var move = dodge ?? direction;
+        if (!dodge.HasValue && IsSideways(direction))
+        {
+            float remaining = DistanceToLastCover(direction);
+            if (remaining <= 0.01f)
+            {
+                heading = null;
+                return;
+            }
+            step = Mathf.Min(step, remaining);
+        }
         var next = transform.position + move * step;
         if (!Physics.Raycast(next + move * bodyRadius + Vector3.up, Vector3.down, 2f,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
@@ -144,9 +155,33 @@ public class DisplayCharacter : MonoBehaviour
     /// <summary>前へ進むときは、遮蔽物の端が近い側へ。横へ進むときは、後ろには戻れないので前へ。</summary>
     Vector3 DodgeDirection(Vector3 direction, Cover cover)
     {
-        if (Mathf.Abs(Vector3.Dot(direction, transform.forward)) < 0.5f) return transform.forward;
+        if (IsSideways(direction)) return transform.forward;
         bool left = Vector3.Dot(transform.position - cover.Bounds.center, transform.right) < 0f;
         return left ? -transform.right : transform.right;
+    }
+
+    bool IsSideways(Vector3 direction) => Mathf.Abs(Vector3.Dot(direction, transform.forward)) < 0.5f;
+
+    /// <summary>
+    /// 横のdirectionにある最後の遮蔽物の真後ろまで、あと何mか。もう無ければ0以下。
+    /// 見るのは一番手前の列(後ろを除いて一番近い遮蔽物と、奥行きが2m以内のもの)。
+    /// </summary>
+    float DistanceToLastCover(Vector3 direction)
+    {
+        var offsets = new List<(float depth, float along)>();
+        float rowDepth = float.MaxValue;
+        foreach (var cover in FindObjectsByType<Cover>())
+        {
+            var offset = cover.HidePoint(transform.forward, coverStandoff) - transform.position;
+            float depth = Vector3.Dot(offset, transform.forward);
+            if (depth < -0.5f) continue; // 後ろ
+            offsets.Add((depth, Vector3.Dot(offset, direction)));
+            rowDepth = Mathf.Min(rowDepth, depth);
+        }
+        float farthest = 0f;
+        foreach (var (depth, along) in offsets)
+            if (depth <= rowDepth + 2f) farthest = Mathf.Max(farthest, along);
+        return farthest;
     }
 
     Cover CoverAhead(Vector3 direction, float distance)
