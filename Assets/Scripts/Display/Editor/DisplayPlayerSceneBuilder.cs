@@ -3,7 +3,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 /// <summary>
-/// モニター側キャラのPrefabと、それを試すシーンを作る。メニュー: Tools/Display Player/Create Prefab And Test Scene
+/// モニター側キャラのPrefabと、それを試すシーンを作る。メニュー: Tools/Display Player/
+/// Create Prefab And Test Scene で作るシーンは、再生すると1人プレイか2人プレイかを選べる。
 /// 実行するとPrefabとシーンは作り直される。
 /// </summary>
 public static class DisplayPlayerSceneBuilder
@@ -31,6 +32,8 @@ public static class DisplayPlayerSceneBuilder
         var player = BuildPlayer();
         PrefabUtility.SaveAsPrefabAssetAndConnect(player, PrefabPath, InteractionMode.AutomatedAction);
         player.transform.position = new Vector3(0, 0, -8);
+        var second = AddSecondPlayer(player);
+        BuildPlayerCountMenu(player, second);
         // 音を聞く役は全体で1つなので、Prefabではなくシーン側で付ける
         player.GetComponentInChildren<Camera>().gameObject.AddComponent<AudioListener>();
 
@@ -39,6 +42,52 @@ public static class DisplayPlayerSceneBuilder
         EditorSceneManager.SaveScene(scene, ScenePath);
         AssetDatabase.SaveAssets();
         Debug.Log($"Created {PrefabPath} and {ScenePath}");
+    }
+
+    /// <summary>2人目を置く。色と受信ポートを変える。2人プレイを選んだときだけ使う。</summary>
+    static GameObject AddSecondPlayer(GameObject first)
+    {
+        var second = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(PrefabPath));
+        second.name = "DisplayPlayer2";
+        second.transform.position = first.transform.position + Vector3.right * 1.5f;
+        first.name = "DisplayPlayer1";
+
+        // hand_aim.py --players 2 の2Pは、5007番に送って5008番で命令を受ける
+        SetInts(second.GetComponent<HandAimReceiver>(), ("port", 5007), ("commandPort", 5008));
+
+        var material = MakeMaterial("Body2", new Color(0.2f, 0.75f, 0.35f));
+        foreach (var name in new[] { "Body", "Head" })
+            second.transform.Find(name).GetComponent<Renderer>().sharedMaterial = material;
+        return second;
+    }
+
+    /// <summary>人数を選ぶ画面。選ぶまで、キャラは非アクティブにしておく。</summary>
+    static void BuildPlayerCountMenu(GameObject first, GameObject second)
+    {
+        var camera = new GameObject("MenuCamera").AddComponent<Camera>();
+        camera.clearFlags = CameraClearFlags.SolidColor;
+        camera.backgroundColor = new Color(0.08f, 0.1f, 0.15f);
+        camera.cullingMask = 0;
+        camera.stereoTargetEye = StereoTargetEyeMask.None;
+        camera.gameObject.AddComponent<AudioListener>();
+
+        var menu = new GameObject("PlayerCountMenu").AddComponent<PlayerCountMenu>();
+        var so = new SerializedObject(menu);
+        var players = so.FindProperty("players");
+        players.arraySize = 2;
+        players.GetArrayElementAtIndex(0).objectReferenceValue = first;
+        players.GetArrayElementAtIndex(1).objectReferenceValue = second;
+        so.FindProperty("menuCamera").objectReferenceValue = camera.gameObject;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        first.SetActive(false);
+        second.SetActive(false);
+    }
+
+    static void SetInts(Object component, params (string name, int value)[] fields)
+    {
+        var so = new SerializedObject(component);
+        foreach (var (name, value) in fields) so.FindProperty(name).intValue = value;
+        so.ApplyModifiedPropertiesWithoutUndo();
     }
 
     static GameObject BuildPlayer()
@@ -77,6 +126,7 @@ public static class DisplayPlayerSceneBuilder
         muzzle.SetParent(gun, false);
         muzzle.localPosition = new Vector3(0, 0, 0.33f);
 
+        Assign(root.AddComponent<PlayerScreen>(), ("eyeCamera", camera));
         var receiver = root.AddComponent<HandAimReceiver>();
         root.AddComponent<HandAimDebugView>(); // 照準の表示と、Cキーのキャリブレーション
         var character = root.AddComponent<DisplayCharacter>();

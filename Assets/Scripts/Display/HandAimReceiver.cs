@@ -34,6 +34,9 @@ public class HandAimReceiver : MonoBehaviour
     /// <summary>手がグーで、隠れる指示をしている間はtrue。</summary>
     public bool IsHideMode { get; private set; }
 
+    /// <summary>認識側が今何人プレイか。受信できていなければ0。</summary>
+    public int Players { get; private set; }
+
     /// <summary>手の動きを記録している間はtrue。</summary>
     public bool IsRecording { get; private set; }
     /// <summary>今の記録に付けた印の数。</summary>
@@ -57,6 +60,7 @@ public class HandAimReceiver : MonoBehaviour
         public string move;
         public bool recording;
         public int marks;
+        public int players;
     }
 
     UdpClient client;
@@ -70,6 +74,9 @@ public class HandAimReceiver : MonoBehaviour
     public void ToggleRecording() => Send("record");
     /// <summary>記録に「今おかしかった」の印を付ける。</summary>
     public void AddMark() => Send("mark");
+
+    /// <summary>認識の人数を1人か2人に切り替える。</summary>
+    public void RequestPlayers(int count) => Send($"players{count}");
 
     void Send(string command)
     {
@@ -129,6 +136,7 @@ public class HandAimReceiver : MonoBehaviour
             IsCommandMode = false;
             IsHideMode = false;
             IsRecording = false;
+            Players = 0;
             Move = HandMove.Stop;
         }
     }
@@ -146,6 +154,7 @@ public class HandAimReceiver : MonoBehaviour
         Move = IsCommandMode && Enum.TryParse(p.move, true, out HandMove move) ? move : HandMove.Stop;
         IsRecording = p.recording;
         Marks = p.marks;
+        Players = p.players;
 
         // 接続直後やPython再起動直後は、過去の発射数を取り込むだけにする
         if (p.session != session)
