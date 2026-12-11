@@ -123,7 +123,6 @@ public static class DisplayPlayerSceneBuilder
     static void BuildStage()
     {
         var floorMaterial = MakeMaterial("Floor", new Color(0.55f, 0.57f, 0.6f));
-        var coverMaterial = MakeMaterial("Cover", new Color(0.45f, 0.35f, 0.25f));
         var targetMaterial = MakeMaterial("Target", new Color(0.85f, 0.2f, 0.2f));
 
         var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
@@ -131,9 +130,7 @@ public static class DisplayPlayerSceneBuilder
         floor.transform.localScale = new Vector3(3, 1, 3);
         floor.GetComponent<Renderer>().sharedMaterial = floorMaterial;
 
-        Box("Cover_Left", new Vector3(-3, 0.75f, -2), new Vector3(2, 1.5f, 0.6f), coverMaterial);
-        Box("Cover_Right", new Vector3(3.5f, 1f, 1), new Vector3(1.5f, 2f, 0.6f), coverMaterial);
-        Box("Cover_Center", new Vector3(0, 0.5f, 3), new Vector3(2.5f, 1f, 0.6f), coverMaterial);
+        BuildCovers();
 
         // 近い・遠い・高い・物陰から少し出ている的
         var positions = new[]
@@ -144,6 +141,21 @@ public static class DisplayPlayerSceneBuilder
         for (int i = 0; i < positions.Length; i++)
         {
             Box($"Target_{i}", positions[i], Vector3.one * 0.8f, targetMaterial).AddComponent<ShotTarget>();
+        }
+    }
+
+    /// <summary>左・中央・右に3列の遮蔽物。高さは、後ろから銃で上を越えて撃てる程度。</summary>
+    public static void BuildCovers()
+    {
+        var material = MakeMaterial("Cover", new Color(0.45f, 0.35f, 0.25f));
+        var depths = new[] { -4.5f, -0.5f, 3.5f };
+        for (int row = 0; row < depths.Length; row++)
+        {
+            for (int side = -1; side <= 1; side++)
+            {
+                Box($"Cover_{row}_{side + 1}", new Vector3(side * 3.5f, 0.6f, depths[row]),
+                    new Vector3(1.8f, 1.2f, 0.6f), material).AddComponent<Cover>();
+            }
         }
     }
 

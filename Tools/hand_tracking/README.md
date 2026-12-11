@@ -22,6 +22,7 @@ py -3.11 -m venv .venv
 - `V`でカメラ映像の表示/非表示を切り替え
 - カメラが画面の上か下かはキャリブレーションで自動判定する(間違うときは`--above` / `--below`で指定)。カメラを動かしたらキャリブレーションし直す
 - macOSでは左手デバイス(ELECOM VR Remote)の曲送り・曲戻しボタンでも発射できる。ボタンは`config.py`の`REMOTE_FIRE_BUTTONS`で変更(`key_check.py`で調べる)
+- パーを立てて出し、前に倒すと前、左右に倒すと真横に、グーを出すまで歩き続ける(遮蔽物は横にずれてよける。左右はその方向の最後の遮蔽物の裏で、前は床の端で止まる)。指さしにすると歩きながら撃てる。グーの間は、移動をやめて一番近い遮蔽物(後ろは除く)の裏へ行き、しゃがんで隠れる。Unityではパーの間は移動指示モードの画面になり、キャラが歩く。パーとグーの間は指の跳ね上げで撃たない
 - 閾値は`config.py`で調整
 - `L`で手の座標の記録を開始・保存(`lift_log_日時.csv`、発射の調整用)。`R`で今の記録を捨てて取り直す。撃ったつもりの瞬間にもう片方の手でスペースキー(か左手デバイスの発射ボタン)を押すと印が付く。記録中はボタンで発射しない。`--log`を付けると起動と同時に記録する
 - テスト: `.venv\Scripts\python -m unittest`
@@ -36,12 +37,16 @@ py -3.11 -m venv .venv
 2. `hand_aim.py --no-window`を起動してから再生する
 3. ゲーム画面で`C`を押すとキャリブレーション(`Esc`で中止)。丸を順に指で狙う
 
+ゲーム画面で`R`を押すと記録を開始し、もう一度押すと保存する(`Tools/hand_tracking/lift_log_日時.csv`)。記録中にスペースキーを押すと印が付くので、認識がおかしかった瞬間に押す。
+
 ゲーム画面とキャリブレーション画面の縦横比が違っても、座標は0〜1なので画面全体に引き伸ばして対応します。
 
 ## 送信データ(UDP 127.0.0.1:5005、JSON)
 
-`session`, `hasHand`, `aimX`, `aimY`, `fireCount`, `fireX`, `fireY`(座標は左上が0,0)。
+`session`, `hasHand`, `aimX`, `aimY`, `fireCount`, `fireX`, `fireY`(座標は左上が0,0)、`pose`(`open`/`fist`/`point`/`other`)、`move`(`stop`/`forward`/`left`/`right`)。
 発射は`fireCount`の増加で判定します。
 キャリブレーション中は`calibStep`が1〜5になり、`calibX`, `calibY`の位置に丸を表示します(`calibRecording`は記録中)。
 
-Unity → Python は UDP 127.0.0.1:5006 に`calibrate`か`cancel`の文字列を送ります。
+記録中は`recording`がtrueになり、`marks`は付けた印の数です。
+
+Unity → Python は UDP 127.0.0.1:5006 に`calibrate`、`cancel`、`record`(記録の開始・保存)、`mark`の文字列を送ります。
