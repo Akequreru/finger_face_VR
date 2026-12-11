@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// 残機。撃たれると1つ減って、出撃位置を選び直す。0になったら脱落する。
-/// VR側の攻撃が当たったら Hit() を呼ぶ。動作確認用に、Hキーでも撃たれる。
+/// VR側の攻撃が当たったら Hit() を呼ぶ。動作確認用に、Hキー(2PはJキー)でも撃たれる。
 /// </summary>
 [RequireComponent(typeof(DisplayCharacter), typeof(DisplaySpawn))]
 public class DisplayLives : MonoBehaviour
@@ -17,12 +17,14 @@ public class DisplayLives : MonoBehaviour
 
     DisplayCharacter character;
     DisplaySpawn spawn;
+    PlayerScreen screen;
     float hitTime = float.NegativeInfinity;
 
     void Awake()
     {
         character = GetComponent<DisplayCharacter>();
         spawn = GetComponent<DisplaySpawn>();
+        screen = GetComponent<PlayerScreen>();
         Lives = maxLives;
     }
 
@@ -39,10 +41,20 @@ public class DisplayLives : MonoBehaviour
     void Update()
     {
         var keyboard = Keyboard.current;
-        if (keyboard != null && keyboard.hKey.wasPressedThisFrame) Hit();
+        if (keyboard == null) return;
+        bool second = screen != null && screen.Index == 1;
+        if ((second ? keyboard.jKey : keyboard.hKey).wasPressedThisFrame) Hit();
     }
 
     void OnGUI()
+    {
+        var area = PlayerScreen.AreaOf(screen);
+        GUI.BeginGroup(area);
+        Draw(area.size);
+        GUI.EndGroup();
+    }
+
+    void Draw(Vector2 size)
     {
         var style = new GUIStyle(GUI.skin.label)
         {
@@ -52,16 +64,16 @@ public class DisplayLives : MonoBehaviour
         };
         style.normal.textColor = Color.white;
         var icons = new string('●', Lives) + new string('○', maxLives - Lives);
-        GUI.Label(new Rect(Screen.height * 0.03f, Screen.height * 0.89f, Screen.width, Screen.height * 0.08f),
+        GUI.Label(new Rect(size.y * 0.03f, size.y * 0.89f, size.x, size.y * 0.08f),
             $"残機 {icons}", style);
 
         float left = 1f - (Time.time - hitTime) / hitMessageSeconds;
         if (left <= 0f) return;
         // 画面を赤くして、だんだん戻す
-        GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), Texture2D.whiteTexture,
+        GUI.DrawTexture(new Rect(0, 0, size.x, size.y), Texture2D.whiteTexture,
             ScaleMode.StretchToFill, true, 0f, new Color(1f, 0f, 0f, 0.45f * left), 0f, 0f);
         style.alignment = TextAnchor.MiddleCenter;
         style.fontSize = Screen.height / 10;
-        GUI.Label(new Rect(0, 0, Screen.width, Screen.height), "見られた！", style);
+        GUI.Label(new Rect(0, 0, size.x, size.y), "見られた！", style);
     }
 }

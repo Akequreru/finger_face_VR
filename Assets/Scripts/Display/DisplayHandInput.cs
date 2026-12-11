@@ -19,6 +19,9 @@ public class DisplayHandInput : MonoBehaviour
     }
 
     HandMove lastMove;
+    PlayerScreen screen;
+
+    void Awake() => screen = GetComponent<PlayerScreen>();
 
     void Update()
     {
@@ -43,12 +46,14 @@ public class DisplayHandInput : MonoBehaviour
     void OnGUI()
     {
         if (spawn.IsSelecting) return;
-        if (receiver.IsHideMode) DrawHiding();
-        if (!receiver.IsCommandMode) return;
-        CommandModeOverlay.Draw(receiver.Move, character.IsMoving);
+        var area = PlayerScreen.AreaOf(screen);
+        GUI.BeginGroup(area);
+        if (receiver.IsHideMode) DrawHiding(area.size);
+        if (receiver.IsCommandMode) CommandModeOverlay.Draw(receiver.Move, character.IsMoving, area.size);
+        GUI.EndGroup();
     }
 
-    void DrawHiding()
+    void DrawHiding(Vector2 size)
     {
         var style = new GUIStyle(GUI.skin.label)
         {
@@ -57,7 +62,7 @@ public class DisplayHandInput : MonoBehaviour
             fontStyle = FontStyle.Bold,
         };
         style.normal.textColor = Color.white;
-        GUI.Label(new Rect(0, Screen.height * 0.08f, Screen.width, Screen.height * 0.1f),
+        GUI.Label(new Rect(0, size.y * 0.08f, size.x, size.y * 0.1f),
             character.IsMoving ? "隠れに移動中" : "隠れています", style);
     }
 

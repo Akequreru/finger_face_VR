@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
 
 /// <summary>
 /// 出る場所を、上から見た画面で選ぶ。候補は一番後ろの列の遮蔽物の裏。
 /// 「後ろ」はFieldCenter(VRの位置)から遠い方。出たキャラはFieldCenterの方を向く。
 /// 指で狙って撃つと、そこにキャラが出て一人称の画面になる。
+/// 他のキャラがいる場所は赤くなって選べない(早い者勝ち)。そのキャラが離れるか倒されると、また選べる。
 /// 倒されたときは、少し待ってから選べるようになり、時間内に選ばなければランダムな位置に出る。
 /// 動作確認用に、Kキーで選び直せる(待ち時間も制限時間もなし)。
 /// </summary>
@@ -28,6 +30,9 @@ public class DisplaySpawn : MonoBehaviour
     [SerializeField] float viewMargin = 2f;
     [SerializeField] Color markerColor = new Color(0.2f, 0.6f, 1f);
     [SerializeField] Color selectedColor = new Color(1f, 0.85f, 0.1f);
+    [SerializeField] Color takenColor = new Color(0.9f, 0.15f, 0.15f);
+    [Tooltip("出撃位置からこの距離以内に他のキャラがいたら、そこは選べない(m)")]
+    [SerializeField] float takenRadius = 1.5f;
 
     /// <summary>上から見た画面を出している間はtrue(脱落した後も含む)。</summary>
     public bool IsSelecting { get; private set; }
@@ -37,21 +42,33 @@ public class DisplaySpawn : MonoBehaviour
     bool IsWaiting => Time.time < selectableAt;
 
     DisplayCharacter character;
+    PlayerScreen screen;
     Camera overhead;
     Vector3 forward; // 手の側が攻めていく向き。上から見た画面の上になる
     Vector3 center;  // 扇の中心
-    Material normal, selected;
+    Material normal, selected, taken;
     readonly List<(Vector3 point, Renderer marker)> spots = new List<(Vector3, Renderer)>();
 
     void Awake()
     {
         character = GetComponent<DisplayCharacter>();
+        screen = GetComponent<PlayerScreen>();
         forward = transform.forward;
         normal = new Material(markerMaterial) { color = markerColor };
         selected = new Material(markerMaterial) { color = selectedColor };
+        taken = new Material(markerMaterial) { color = takenColor };
     }
 
     void Start() => BeginSelection();
+
+    void OnEnable() => RenderPipelineManager.beginCameraRendering += ShowOwnMarkersOnly;
+    void OnDisable() => RenderPipelineManager.beginCameraRendering -= ShowOwnMarkersOnly;
+
+    /// <summary>マーカーは自分の上からの画面にだけ映す(2人のとき、相手の画面に出ないように)。</summary>
+    void ShowOwnMarkersOnly(ScriptableRenderContext context, Camera camera)
+    {
+        foreach (var (_, marker) in spots) marker.forceRenderingOff = camera != overhead;
+    }
 
     /// <summary>キャラを消して、出る場所を選ぶ画面にする。すぐ選べて、制限時間はない。</summary>
     public void BeginSelection() => Open(0f, float.PositiveInfinity);
@@ -106,7 +123,8 @@ public class DisplaySpawn : MonoBehaviour
     {
         if (IsWaiting) return;
         int index = Pick(viewportPoint);
-        for (int i = 0; i < spots.Count; i++) spots[i].marker.sharedMaterial = i == index ? selected : normal;
+        for (int i = 0; i < spots.Count; i++)
+            spots[i].marker.sharedMaterial = IsTaken(spots[i].point) ? taken : i == index ? selected : normal;
     }
 
     /// <summary>狙った所のマーカーに出る。マーカーを外したときや、待ち時間の間は何もしない。</summary>
@@ -139,7 +157,35 @@ public class DisplaySpawn : MonoBehaviour
 
     static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
-    /// <summary>画面上で一番近いマーカー。pickRadiusより遠ければ-1。</summary>
+    /// <summary>他のキャラがそこにいるか。</summary>
+    bool IsTaken(Vector3 point)
+    {
+        foreach (var other in FindObjectsByType<DisplayCharacter>())
+            if (other != character && other.IsAlive && Flat(other.transform.position - point).magnitude < takenRadius)
+                return true;
+        return false;
+    }
+
+    /// <summary>手が映っていなくても、埋まった場所はすぐ赤くし、空いたら戻す。</summary>
+    void UpdateMarkers()
+    {
+        foreach (var (point, marker) in spots)
+        {
+            marker.enabled = true;
+            if (IsTaken(point)) marker.sharedMaterial = taken;
+            else if (marker.sharedMaterial == taken) marker.sharedMaterial = normal;
+        }
+    }
+
+    void SpawnAtRandom()
+    {
+        var free = new List<int>();
+        for (int i = 0; i < spots.Count; i++)
+            if (!IsTaken(spots[i].point)) free.Add(i);
+        if (free.Count > 0) SpawnAt(free[Random.Range(0, free.Count)]); // 全部埋まっていたら、空くまで待つ
+    }
+
+    /// <summary>画面上で一番近い、空いているマーカー。pickRadiusより遠ければ-1。</summary>
     int Pick(Vector2 viewportPoint)
     {
         int best = -1;
@@ -151,7 +197,7 @@ public class DisplaySpawn : MonoBehaviour
             if (offset.magnitude >= bestDistance) continue;
             (best, bestDistance) = (i, offset.magnitude);
         }
-        return best;
+        return best >= 0 && IsTaken(spots[best].point) ? -1 : best;
     }
 
     Renderer MakeMarker(Vector3 point)
@@ -175,6 +221,7 @@ public class DisplaySpawn : MonoBehaviour
             overhead.orthographic = true;
             overhead.stereoTargetEye = StereoTargetEyeMask.None; // VRには映さない
         }
+        if (screen != null) overhead.rect = screen.Viewport;
         var rotation = Quaternion.LookRotation(Vector3.down, forward);
         var toView = Quaternion.Inverse(rotation);
         Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
@@ -205,8 +252,8 @@ public class DisplaySpawn : MonoBehaviour
         if (keyboard != null && keyboard.kKey.wasPressedThisFrame) BeginSelection();
 
         if (!IsSelecting || eliminated || IsWaiting) return;
-        foreach (var (_, marker) in spots) marker.enabled = true;
-        if (Time.time >= deadline) SpawnAt(Random.Range(0, spots.Count));
+        UpdateMarkers();
+        if (Time.time >= deadline) SpawnAtRandom();
     }
 
     string Title()
@@ -220,6 +267,7 @@ public class DisplaySpawn : MonoBehaviour
     void OnGUI()
     {
         if (!IsSelecting) return;
+        var area = PlayerScreen.AreaOf(screen);
         var style = new GUIStyle(GUI.skin.label)
         {
             alignment = TextAnchor.MiddleCenter,
@@ -227,7 +275,6 @@ public class DisplaySpawn : MonoBehaviour
             fontStyle = FontStyle.Bold,
         };
         style.normal.textColor = Color.white;
-        GUI.Label(new Rect(0, Screen.height * 0.04f, Screen.width, Screen.height * 0.1f),
-            Title(), style);
+        GUI.Label(new Rect(area.x, area.height * 0.04f, area.width, area.height * 0.1f), Title(), style);
     }
 }

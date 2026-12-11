@@ -183,6 +183,7 @@ GameObject:
   m_Component:
   - component: {fileID: 4158490260583526089}
   - component: {fileID: 5460565590703827343}
+  - component: {fileID: 3202161889640419998}
   - component: {fileID: 2655628498586645688}
   - component: {fileID: 6052952178016563185}
   - component: {fileID: 7796072413549417284}
@@ -238,6 +239,21 @@ CapsuleCollider:
   m_Height: 1.8
   m_Direction: 1
   m_Center: {x: 0, y: 0.9, z: 0}
+--- !u!114 &3202161889640419998
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6395808292042793612}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a173eef5bd588704fbf38855b059164e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerScreen
+  eyeCamera: {fileID: 177465208569773113}
+  index: 0
+  count: 1
 --- !u!114 &2655628498586645688
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -309,7 +325,8 @@ MonoBehaviour:
   rowDepth: 2
   standoff: 1
   pickRadius: 0.15
-  selectDelay: 1
+  respawnWait: 3
+  selectLimit: 5
   markerSize: 1.2
   viewMargin: 2
   markerColor: {r: 0.2, g: 0.6, b: 1, a: 1}
