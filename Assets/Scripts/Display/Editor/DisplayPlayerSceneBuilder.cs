@@ -84,6 +84,7 @@ public static class DisplayPlayerSceneBuilder
             ("bulletPrefab", bullet), ("muzzleFlashPrefab", muzzleFlash));
         var spawn = root.AddComponent<DisplaySpawn>();
         Assign(spawn, ("markerMaterial", glowMaterial));
+        root.AddComponent<DisplayLives>();
         var input = root.AddComponent<DisplayHandInput>();
         Assign(input, ("receiver", receiver), ("character", character), ("spawn", spawn));
         return root;

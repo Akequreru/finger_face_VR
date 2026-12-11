@@ -6,7 +6,8 @@ using UnityEngine.InputSystem;
 /// 出る場所を、上から見た画面で選ぶ。候補は一番後ろの列の遮蔽物の裏。
 /// 「後ろ」はFieldCenter(VRの位置)から遠い方。出たキャラはFieldCenterの方を向く。
 /// 指で狙って撃つと、そこにキャラが出て一人称の画面になる。
-/// 動作確認用に、Kキーで選び直せる。
+/// 倒されたときは、少し待ってから選べるようになり、時間内に選ばなければランダムな位置に出る。
+/// 動作確認用に、Kキーで選び直せる(待ち時間も制限時間もなし)。
 /// </summary>
 [RequireComponent(typeof(DisplayCharacter))]
 public class DisplaySpawn : MonoBehaviour
@@ -18,13 +19,22 @@ public class DisplaySpawn : MonoBehaviour
     [SerializeField] float standoff = 1f;
     [Tooltip("狙いがマーカーからこれ以上離れていたら選ばない(画面の高さを1とした比率)")]
     [SerializeField] float pickRadius = 0.15f;
+    [Tooltip("倒されてから、出撃位置を選べるようになるまでの秒数")]
+    [SerializeField] float respawnWait = 3f;
+    [Tooltip("倒された後、この秒数以内に選ばなければランダムな位置に出る")]
+    [SerializeField] float selectLimit = 5f;
     [SerializeField] float markerSize = 1.2f;
     [Tooltip("上から見た画面で、遮蔽物の外側に空ける余白(m)")]
     [SerializeField] float viewMargin = 2f;
     [SerializeField] Color markerColor = new Color(0.2f, 0.6f, 1f);
     [SerializeField] Color selectedColor = new Color(1f, 0.85f, 0.1f);
 
+    /// <summary>上から見た画面を出している間はtrue(脱落した後も含む)。</summary>
     public bool IsSelecting { get; private set; }
+    bool eliminated;
+    float selectableAt;                    // これより前は選べない
+    float deadline = float.PositiveInfinity; // これを過ぎたら自動で出る
+    bool IsWaiting => Time.time < selectableAt;
 
     DisplayCharacter character;
     Camera overhead;
@@ -43,13 +53,20 @@ public class DisplaySpawn : MonoBehaviour
 
     void Start() => BeginSelection();
 
-    /// <summary>キャラを消して、出る場所を選ぶ画面にする。</summary>
-    public void BeginSelection()
+    /// <summary>キャラを消して、出る場所を選ぶ画面にする。すぐ選べて、制限時間はない。</summary>
+    public void BeginSelection() => Open(0f, float.PositiveInfinity);
+
+    /// <summary>倒されたとき。少し待ってから選べるようになり、時間切れならランダムな位置に出る。</summary>
+    public void BeginRespawn() => Open(respawnWait, selectLimit);
+
+    void Open(float wait, float limit)
     {
         if (IsSelecting) return;
         var covers = FindObjectsByType<Cover>();
         if (covers.Length == 0) return; // 選ぶ場所がないので、そのまま
         IsSelecting = true;
+        selectableAt = Time.time + wait;
+        deadline = selectableAt + limit;
         character.Despawn();
 
         center = FindCenter();
@@ -61,29 +78,51 @@ public class DisplaySpawn : MonoBehaviour
             // 中心から見て、遮蔽物の向こう側
             var point = cover.HidePoint(Flat(center - cover.Bounds.center), standoff);
             point.y = transform.position.y;
-            spots.Add((point, MakeMarker(point)));
+            var marker = MakeMarker(point);
+            marker.enabled = wait <= 0f; // 待っている間は見せない
+            spots.Add((point, marker));
         }
         ShowOverhead(covers);
+    }
+
+    /// <summary>キャラを消して、もう出られない画面にする。</summary>
+    public void ShowEliminated()
+    {
+        eliminated = true;
+        IsSelecting = true;
+        ClearMarkers();
+        character.Despawn();
+        ShowOverhead(FindObjectsByType<Cover>());
+    }
+
+    void ClearMarkers()
+    {
+        foreach (var (_, marker) in spots) Destroy(marker.gameObject);
+        spots.Clear();
     }
 
     /// <summary>狙っているマーカーを目立たせる。</summary>
     public void Highlight(Vector2 viewportPoint)
     {
+        if (IsWaiting) return;
         int index = Pick(viewportPoint);
         for (int i = 0; i < spots.Count; i++) spots[i].marker.sharedMaterial = i == index ? selected : normal;
     }
 
-    /// <summary>狙った所のマーカーに出る。マーカーを外したら何もしない。</summary>
+    /// <summary>狙った所のマーカーに出る。マーカーを外したときや、待ち時間の間は何もしない。</summary>
     public void Select(Vector2 viewportPoint)
     {
-        if (!IsSelecting) return;
+        if (!IsSelecting || IsWaiting) return;
         int index = Pick(viewportPoint);
-        if (index < 0) return;
+        if (index >= 0) SpawnAt(index);
+    }
+
+    void SpawnAt(int index)
+    {
         var point = spots[index].point;
         var facing = Quaternion.LookRotation(Flat(center - point));
 
-        foreach (var (_, marker) in spots) Destroy(marker.gameObject);
-        spots.Clear();
+        ClearMarkers();
         overhead.enabled = false;
         IsSelecting = false;
         character.Spawn(point, facing);
@@ -164,6 +203,18 @@ public class DisplaySpawn : MonoBehaviour
     {
         var keyboard = Keyboard.current;
         if (keyboard != null && keyboard.kKey.wasPressedThisFrame) BeginSelection();
+
+        if (!IsSelecting || eliminated || IsWaiting) return;
+        foreach (var (_, marker) in spots) marker.enabled = true;
+        if (Time.time >= deadline) SpawnAt(Random.Range(0, spots.Count));
+    }
+
+    string Title()
+    {
+        if (eliminated) return "脱落";
+        if (IsWaiting) return $"復活まで {Mathf.CeilToInt(selectableAt - Time.time)}";
+        if (float.IsPositiveInfinity(deadline)) return "出撃位置を選ぶ";
+        return $"出撃位置を選ぶ  {Mathf.CeilToInt(deadline - Time.time)}";
     }
 
     void OnGUI()
@@ -177,6 +228,6 @@ public class DisplaySpawn : MonoBehaviour
         };
         style.normal.textColor = Color.white;
         GUI.Label(new Rect(0, Screen.height * 0.04f, Screen.width, Screen.height * 0.1f),
-            "出撃位置を選ぶ", style);
+            Title(), style);
     }
 }
