@@ -5,19 +5,29 @@ public class DisplayHandInput : MonoBehaviour
 {
     [SerializeField] HandAimReceiver receiver;
     [SerializeField] DisplayCharacter character;
+    [SerializeField] DisplaySpawn spawn;
 
     void OnEnable() => receiver.Fired += OnFired;
     void OnDisable() => receiver.Fired -= OnFired;
 
     void OnFired(Vector2 point)
     {
-        if (!receiver.IsCommandMode && !receiver.IsHideMode) character.Shoot(point);
+        if (receiver.IsCommandMode || receiver.IsHideMode) return;
+        // 出る場所を選んでいる間は、撃つ操作が「ここに出る」になる
+        if (spawn.IsSelecting) spawn.Select(point);
+        else character.Shoot(point);
     }
 
     HandMove lastMove;
 
     void Update()
     {
+        if (spawn.IsSelecting)
+        {
+            lastMove = HandMove.Stop;
+            if (receiver.HasHand && !receiver.IsCalibrating) spawn.Highlight(receiver.Aim);
+            return;
+        }
         character.SetHiding(receiver.IsHideMode);
         if (receiver.IsCalibrating) return;
         var move = receiver.Move;
@@ -32,6 +42,7 @@ public class DisplayHandInput : MonoBehaviour
 
     void OnGUI()
     {
+        if (spawn.IsSelecting) return;
         if (receiver.IsHideMode) DrawHiding();
         if (!receiver.IsCommandMode) return;
         CommandModeOverlay.Draw(receiver.Move, character.IsMoving);

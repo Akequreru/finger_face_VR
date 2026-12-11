@@ -32,8 +32,11 @@ public class DisplayCharacter : MonoBehaviour
 
     public bool IsMoving => heading.HasValue || path.Count > 0;
     public bool IsHiding { get; private set; }
+    /// <summary>場に出ている間はtrue。出ていない間は、見えず、当たらず、命令も受け付けない。</summary>
+    public bool IsAlive { get; private set; } = true;
 
-    Vector3? heading; // 歩き続ける向き。nullなら歩き続けていない
+    int? heading;     // 歩き続ける向き(-1=左、0=前、1=右)。nullなら歩き続けていない
+    Vector3? center;  // 扇の中心。あれば常にそこを向き、左右はその周りを回る
     Vector3? dodge;   // 遮蔽物をよけている間の、ずれる向き
     float crouch; // 0=立っている、1=しゃがんでいる
     readonly List<(Transform part, Vector3 position, Vector3 scale)> parts = new List<(Transform, Vector3, Vector3)>();
@@ -49,15 +52,60 @@ public class DisplayCharacter : MonoBehaviour
         if (hitbox != null) (hitboxCenter, hitboxHeight) = (hitbox.center, hitbox.height);
     }
 
+    void Start()
+    {
+        var field = FindAnyObjectByType<FieldCenter>();
+        if (field != null) center = field.transform.position;
+    }
+
+    /// <summary>場から消えて、一人称の画面も止める。</summary>
+    public void Despawn()
+    {
+        IsAlive = false;
+        StopAll();
+        SetPresent(false);
+    }
+
+    /// <summary>指定の場所に、立った状態で出る。</summary>
+    public void Spawn(Vector3 position, Quaternion rotation)
+    {
+        StopAll();
+        transform.SetPositionAndRotation(position, rotation);
+        gun.localRotation = Quaternion.identity;
+        IsAlive = true;
+        SetPresent(true);
+    }
+
+    void StopAll()
+    {
+        heading = null;
+        dodge = null;
+        path.Clear();
+        IsHiding = false;
+        crouch = 0f;
+        recoil = 0f;
+        Crouch();
+        gun.localPosition = gunRest;
+    }
+
+    void SetPresent(bool present)
+    {
+        foreach (var r in GetComponentsInChildren<Renderer>(true)) r.enabled = present;
+        if (hitbox != null) hitbox.enabled = present;
+        eyeCamera.enabled = present;
+    }
+
     /// <summary>銃を画面上の指定位置(ビューポート座標)へ向ける。</summary>
     public void AimAt(Vector2 viewportPoint)
     {
+        if (!IsAlive) return;
         gun.rotation = Quaternion.LookRotation(TargetPoint(viewportPoint) - gun.position);
     }
 
     /// <summary>指定位置へ弾を撃つ。弾は銃口から、画面で狙った所へ飛ぶ。</summary>
     public void Shoot(Vector2 viewportPoint)
     {
+        if (!IsAlive) return;
         AimAt(viewportPoint);
         var direction = TargetPoint(viewportPoint) - muzzle.position;
         var bullet = Instantiate(bulletPrefab, muzzle.position, Quaternion.LookRotation(direction));
@@ -68,14 +116,15 @@ public class DisplayCharacter : MonoBehaviour
     }
 
     /// <summary>
-    /// その方向へ、止められるまで歩き続ける。sideは-1=左、0=前、1=右。左右は真横に進む。
+    /// その方向へ、止められるまで歩き続ける。sideは-1=左、0=前、1=右。
+    /// 扇の中心があれば、前は中心へ向かい、左右は中心からの距離を保って弧を描く。
     /// 遮蔽物があれば横にずれてから、そのまま進む。移動中も撃てる。
-    /// 左右は、その方向の最後の遮蔽物の裏で止まる。前は、床の端まで来たら止まる。
+    /// 左右は、その方向の最後の遮蔽物の裏で止まる。前は、床の端か中心の手前で止まる。
     /// </summary>
     public void Walk(int side)
     {
-        if (IsHiding) return;
-        heading = side == 0 ? transform.forward : transform.right * side;
+        if (!IsAlive || IsHiding) return;
+        heading = side;
         dodge = null;
         path.Clear();
     }
@@ -86,7 +135,7 @@ public class DisplayCharacter : MonoBehaviour
     /// </summary>
     public void SetHiding(bool hiding)
     {
-        if (hiding == IsHiding) return;
+        if (!IsAlive || hiding == IsHiding) return;
         IsHiding = hiding;
         if (!hiding) return;
         heading = null;
@@ -101,7 +150,7 @@ public class DisplayCharacter : MonoBehaviour
         float bestDistance = float.MaxValue;
         foreach (var cover in FindObjectsByType<Cover>())
         {
-            var local = transform.InverseTransformPoint(cover.HidePoint(transform.forward, coverStandoff));
+            var local = transform.InverseTransformPoint(HidePoint(cover));
             if (local.z < -0.5f) continue; // 後ろ
             float distance = new Vector2(local.x, local.z).magnitude;
             if (distance >= bestDistance) continue;
@@ -110,11 +159,15 @@ public class DisplayCharacter : MonoBehaviour
         return best;
     }
 
+    /// <summary>その遮蔽物に隠れる場所。扇の中心があれば、中心から見て向こう側。</summary>
+    Vector3 HidePoint(Cover cover) =>
+        cover.HidePoint(center.HasValue ? Flat(center.Value - cover.Bounds.center) : transform.forward, coverStandoff);
+
     void WalkTo(Cover cover)
     {
-        var obstacles = new List<Bounds>();
-        foreach (var c in FindObjectsByType<Cover>()) obstacles.Add(c.Bounds);
-        var goal = cover.HidePoint(transform.forward, coverStandoff);
+        var obstacles = new List<(Vector3, Quaternion, Vector3)>();
+        foreach (var c in FindObjectsByType<Cover>()) obstacles.Add(c.Footprint);
+        var goal = HidePoint(cover);
         goal.y = transform.position.y;
         path.Clear();
         foreach (var point in CoverPath.Find(transform.position, goal, obstacles, bodyRadius))
@@ -125,16 +178,19 @@ public class DisplayCharacter : MonoBehaviour
     void ContinueWalking()
     {
         if (!heading.HasValue) return;
-        var direction = heading.Value;
+        FaceCenter();
+        int side = heading.Value;
+        var direction = side == 0 ? transform.forward : transform.right * side;
         float step = walkSpeed * Time.deltaTime;
         var cover = CoverAhead(direction, step + bodyRadius);
         if (cover == null) dodge = null;
-        else if (!dodge.HasValue) dodge = DodgeDirection(direction, cover);
+        else if (!dodge.HasValue) dodge = DodgeDirection(side, cover);
 
         var move = dodge ?? direction;
-        if (!dodge.HasValue && IsSideways(direction))
+        bool sideways = side != 0 && !dodge.HasValue;
+        if (sideways)
         {
-            float remaining = DistanceToLastCover(direction);
+            float remaining = DistanceToLastCover(side);
             if (remaining <= 0.01f)
             {
                 heading = null;
@@ -143,39 +199,65 @@ public class DisplayCharacter : MonoBehaviour
             step = Mathf.Min(step, remaining);
         }
         var next = transform.position + move * step;
-        if (!Physics.Raycast(next + move * bodyRadius + Vector3.up, Vector3.down, 2f,
+        bool reachedCenter = side == 0 && center.HasValue && Flat(center.Value - next).magnitude < 1.5f;
+        if (reachedCenter || !Physics.Raycast(next + move * bodyRadius + Vector3.up, Vector3.down, 2f,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
         {
             heading = null;
             return;
         }
-        transform.position = next;
+        if (sideways && center.HasValue)
+        {
+            // 中心の周りを回る。右へ進むのは、上から見て反時計回り
+            float radius = Flat(transform.position - center.Value).magnitude;
+            transform.RotateAround(center.Value, Vector3.up, -side * step / radius * Mathf.Rad2Deg);
+        }
+        else transform.position = next;
+    }
+
+    void FaceCenter()
+    {
+        if (!center.HasValue) return;
+        var toCenter = Flat(center.Value - transform.position);
+        if (toCenter.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(toCenter);
     }
 
     /// <summary>前へ進むときは、遮蔽物の端が近い側へ。横へ進むときは、後ろには戻れないので前へ。</summary>
-    Vector3 DodgeDirection(Vector3 direction, Cover cover)
+    Vector3 DodgeDirection(int side, Cover cover)
     {
-        if (IsSideways(direction)) return transform.forward;
+        if (side != 0) return transform.forward;
         bool left = Vector3.Dot(transform.position - cover.Bounds.center, transform.right) < 0f;
         return left ? -transform.right : transform.right;
     }
 
-    bool IsSideways(Vector3 direction) => Mathf.Abs(Vector3.Dot(direction, transform.forward)) < 0.5f;
-
     /// <summary>
-    /// 横のdirectionにある最後の遮蔽物の真後ろまで、あと何mか。もう無ければ0以下。
+    /// 横(side)にある最後の遮蔽物の真後ろまで、あと何mか。もう無ければ0以下。
     /// 見るのは一番手前の列(後ろを除いて一番近い遮蔽物と、奥行きが2m以内のもの)。
+    /// 扇の中心があれば、奥行きは中心からの距離で、横の距離は弧の長さで測る。
     /// </summary>
-    float DistanceToLastCover(Vector3 direction)
+    float DistanceToLastCover(int side)
     {
         var offsets = new List<(float depth, float along)>();
         float rowDepth = float.MaxValue;
         foreach (var cover in FindObjectsByType<Cover>())
         {
-            var offset = cover.HidePoint(transform.forward, coverStandoff) - transform.position;
-            float depth = Vector3.Dot(offset, transform.forward);
+            var hide = HidePoint(cover);
+            float depth, along;
+            if (center.HasValue)
+            {
+                var mine = Flat(transform.position - center.Value);
+                var theirs = Flat(hide - center.Value);
+                depth = mine.magnitude - theirs.magnitude;
+                along = -side * Vector3.SignedAngle(mine, theirs, Vector3.up) * Mathf.Deg2Rad * mine.magnitude;
+            }
+            else
+            {
+                var offset = hide - transform.position;
+                depth = Vector3.Dot(offset, transform.forward);
+                along = Vector3.Dot(offset, transform.right * side);
+            }
             if (depth < -0.5f) continue; // 後ろ
-            offsets.Add((depth, Vector3.Dot(offset, direction)));
+            offsets.Add((depth, along));
             rowDepth = Mathf.Min(rowDepth, depth);
         }
         float farthest = 0f;
@@ -183,6 +265,8 @@ public class DisplayCharacter : MonoBehaviour
             if (depth <= rowDepth + 2f) farthest = Mathf.Max(farthest, along);
         return farthest;
     }
+
+    static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
     Cover CoverAhead(Vector3 direction, float distance)
     {
@@ -194,6 +278,7 @@ public class DisplayCharacter : MonoBehaviour
 
     void FollowPath()
     {
+        if (path.Count == 0) return;
         float remaining = walkSpeed * Time.deltaTime;
         while (path.Count > 0 && remaining > 0f)
         {
@@ -204,6 +289,7 @@ public class DisplayCharacter : MonoBehaviour
             remaining -= distance;
             path.Dequeue();
         }
+        FaceCenter();
     }
 
     /// <summary>画面のその位置に見えている場所。</summary>
@@ -215,6 +301,7 @@ public class DisplayCharacter : MonoBehaviour
 
     void Update()
     {
+        if (!IsAlive) return;
         ContinueWalking();
         FollowPath();
         recoil = Mathf.MoveTowards(recoil, 0f, Time.deltaTime / recoilRecoverSeconds);

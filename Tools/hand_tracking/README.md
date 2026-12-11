@@ -31,6 +31,10 @@ py -3.11 -m venv .venv
 
 キャラの目線で撃つ場合は、`hand_aim.py --no-window`を起動して`Assets/Scenes/Test/DisplayPlayerTest.unity`を再生する。キャラは`Assets/Prefabs/DisplayPlayer.prefab`。
 
+再生すると、上から見た画面で出る場所を選ぶ(一番後ろの遮蔽物の裏)。指で狙って撃つと、そこに出て一人称になる。`K`で選び直せる。
+
+扇形のフィールドでは、VRがいる場所に空のGameObjectを置いて`FieldCenter`を付ける。出撃位置はそこから一番遠い列になり、キャラはいつもそこを向いて、左右の移動は弧を描く。
+
 自分のシーンで照準だけ確認する場合:
 
 1. 自分のテストシーンに空のGameObjectを作り、`HandAimReceiver`と`HandAimDebugView`を追加する

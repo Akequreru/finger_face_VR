@@ -5,20 +5,25 @@ using UnityEngine;
 public static class CoverPath
 {
     /// <summary>startの次の点からgoalまでの経由点。道が見つからなければgoalだけ。</summary>
-    public static List<Vector3> Find(Vector3 start, Vector3 goal, IReadOnlyList<Bounds> obstacles, float radius)
+    public static List<Vector3> Find(Vector3 start, Vector3 goal,
+        IReadOnlyList<(Vector3 center, Quaternion rotation, Vector3 size)> obstacles, float radius)
     {
-        var walls = new List<Bounds>();
+        var walls = new List<Wall>();
         var points = new List<Vector3> { start, goal };
         foreach (var o in obstacles)
         {
             // 体の幅の分だけ太らせた範囲には入らない
-            var wall = new Bounds(new Vector3(o.center.x, 0f, o.center.z),
-                new Vector3(o.size.x + radius * 2, 1f, o.size.z + radius * 2));
+            var wall = new Wall
+            {
+                center = Flat(o.center),
+                rotation = Quaternion.Euler(0f, o.rotation.eulerAngles.y, 0f),
+                local = new Bounds(Vector3.zero, new Vector3(o.size.x + radius * 2, 1f, o.size.z + radius * 2)),
+            };
             walls.Add(wall);
             foreach (var x in new[] { -1f, 1f })
                 foreach (var z in new[] { -1f, 1f })
-                    points.Add(new Vector3(wall.center.x + x * (wall.extents.x + 0.05f), 0f,
-                        wall.center.z + z * (wall.extents.z + 0.05f)));
+                    points.Add(wall.center + wall.rotation * new Vector3(x * (wall.local.extents.x + 0.05f), 0f,
+                        z * (wall.local.extents.z + 0.05f)));
         }
 
         // ダイクストラ法
@@ -49,12 +54,22 @@ public static class CoverPath
 
     static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
-    static bool Clear(Vector3 from, Vector3 to, List<Bounds> walls)
+    struct Wall
+    {
+        public Vector3 center;
+        public Quaternion rotation;
+        public Bounds local; // 中心と向きを原点にした範囲
+    }
+
+    static bool Clear(Vector3 from, Vector3 to, List<Wall> walls)
     {
         var step = Flat(to - from);
-        var ray = new Ray(Flat(from), step);
         foreach (var wall in walls)
-            if (wall.IntersectRay(ray, out var hit) && hit < step.magnitude) return false;
+        {
+            var toLocal = Quaternion.Inverse(wall.rotation);
+            var ray = new Ray(toLocal * (Flat(from) - wall.center), toLocal * step);
+            if (wall.local.IntersectRay(ray, out var hit) && hit < step.magnitude) return false;
+        }
         return true;
     }
 }
