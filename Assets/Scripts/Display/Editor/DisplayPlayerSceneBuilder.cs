@@ -82,8 +82,11 @@ public static class DisplayPlayerSceneBuilder
         var character = root.AddComponent<DisplayCharacter>();
         Assign(character, ("eyeCamera", camera), ("gun", gun), ("muzzle", muzzle),
             ("bulletPrefab", bullet), ("muzzleFlashPrefab", muzzleFlash));
+        var spawn = root.AddComponent<DisplaySpawn>();
+        Assign(spawn, ("markerMaterial", glowMaterial));
+        root.AddComponent<DisplayLives>();
         var input = root.AddComponent<DisplayHandInput>();
-        Assign(input, ("receiver", receiver), ("character", character));
+        Assign(input, ("receiver", receiver), ("character", character), ("spawn", spawn));
         return root;
     }
 
@@ -144,17 +147,32 @@ public static class DisplayPlayerSceneBuilder
         }
     }
 
-    /// <summary>左・中央・右に3列の遮蔽物。高さは、後ろから銃で上を越えて撃てる程度。</summary>
+    /// <summary>
+    /// 扇の中心(VRの位置)を置き、その周りに弧を描いて3列の遮蔽物を並べる。
+    /// 高さは、後ろから銃で上を越えて撃てる程度。
+    /// </summary>
     public static void BuildCovers()
     {
         var material = MakeMaterial("Cover", new Color(0.45f, 0.35f, 0.25f));
-        var depths = new[] { -4.5f, -0.5f, 3.5f };
-        for (int row = 0; row < depths.Length; row++)
+        var center = new Vector3(0f, 0f, 7.5f);
+        new GameObject("FieldCenter").AddComponent<FieldCenter>().transform.position = center;
+
+        // 中心からの距離と、置く角度(0が手の側の正面)。奥の列(中心から遠い列)が出撃位置になる
+        var rows = new[]
         {
-            for (int side = -1; side <= 1; side++)
+            (radius: 12f, angles: new[] { -60f, -30f, 0f, 30f, 60f }),
+            (radius: 8f, angles: new[] { -45f, 0f, 45f }),
+            (radius: 4.5f, angles: new[] { -35f, 35f }),
+        };
+        for (int row = 0; row < rows.Length; row++)
+        {
+            for (int i = 0; i < rows[row].angles.Length; i++)
             {
-                Box($"Cover_{row}_{side + 1}", new Vector3(side * 3.5f, 0.6f, depths[row]),
-                    new Vector3(1.8f, 1.2f, 0.6f), material).AddComponent<Cover>();
+                var rotation = Quaternion.Euler(0f, -rows[row].angles[i], 0f);
+                var position = center + rotation * Vector3.back * rows[row].radius + Vector3.up * 0.6f;
+                var cover = Box($"Cover_{row}_{i}", position, new Vector3(1.8f, 1.2f, 0.6f), material);
+                cover.transform.rotation = rotation; // 面を中心に向ける
+                cover.AddComponent<Cover>();
             }
         }
     }

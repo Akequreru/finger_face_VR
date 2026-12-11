@@ -186,6 +186,8 @@ GameObject:
   - component: {fileID: 2655628498586645688}
   - component: {fileID: 6052952178016563185}
   - component: {fileID: 7796072413549417284}
+  - component: {fileID: 2189951984583392562}
+  - component: {fileID: 8280083066803547717}
   - component: {fileID: 6034246455102847887}
   m_Layer: 0
   m_Name: DisplayPlayer
@@ -263,6 +265,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 297f17a6a0dee5047a67bd699ef0e890, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HandAimDebugView
+  reticleSize: 0.25
+  reticleWidth: 2
+  reticleColor: {r: 0, g: 1, b: 0, a: 0.7}
 --- !u!114 &7796072413549417284
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -283,6 +288,46 @@ MonoBehaviour:
   maxDistance: 100
   recoilDistance: 0.12
   recoilRecoverSeconds: 0.12
+  walkSpeed: 2.5
+  coverStandoff: 1
+  bodyRadius: 0.45
+  crouchHeight: 0.5
+  crouchSeconds: 0.15
+--- !u!114 &2189951984583392562
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6395808292042793612}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aa817c4604161f5429de07c844f8e0d7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DisplaySpawn
+  markerMaterial: {fileID: 2100000, guid: 443a03cf4a16c4480b78fa004c8abd4c, type: 2}
+  rowDepth: 2
+  standoff: 1
+  pickRadius: 0.15
+  selectDelay: 1
+  markerSize: 1.2
+  viewMargin: 2
+  markerColor: {r: 0.2, g: 0.6, b: 1, a: 1}
+  selectedColor: {r: 1, g: 0.85, b: 0.1, a: 1}
+--- !u!114 &8280083066803547717
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6395808292042793612}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d2ade65a7019fb54a8864fe6ae1c6568, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DisplayLives
+  maxLives: 3
+  hitMessageSeconds: 1.5
 --- !u!114 &6034246455102847887
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -297,6 +342,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DisplayHandInput
   receiver: {fileID: 2655628498586645688}
   character: {fileID: 7796072413549417284}
+  spawn: {fileID: 2189951984583392562}
 --- !u!1 &6764789231296718412
 GameObject:
   m_ObjectHideFlags: 0
