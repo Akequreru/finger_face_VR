@@ -47,6 +47,7 @@ public static class VRTestSceneBuilder
         if (rig == null) return;
 
         var cam = rig.Camera != null ? rig.Camera : rig.GetComponentInChildren<Camera>(true);
+        ConfigureHeadTracking(cam);
         SetupCombat(rig, cam);
         SetupSimulator();
         DisableOtherCameras(cam);
@@ -83,6 +84,25 @@ public static class VRTestSceneBuilder
         if (locomotion != null) locomotion.gameObject.SetActive(false);
 
         return go.GetComponent<XROrigin>();
+    }
+
+    // ---------------------------------------------------------------- 頭のトラッキング
+
+    /// <summary>
+    /// Cardboard は頭の位置と回転だけを送り、「トラッキング状態」は送らない。
+    /// TrackedPoseDriver がその値（ずっと0＝トラッキングしていない）を見るとカメラを動かさないので、
+    /// トラッキング状態を見ずに、届いた頭の向きをそのまま反映するようにする。
+    /// </summary>
+    static void ConfigureHeadTracking(Camera cam)
+    {
+        if (cam == null) return;
+        var tpd = cam.GetComponent<UnityEngine.InputSystem.XR.TrackedPoseDriver>();
+        if (tpd == null || tpd.ignoreTrackingState) return;
+
+        Undo.RecordObject(tpd, "Ignore Tracking State");
+        tpd.ignoreTrackingState = true;
+        PrefabUtility.RecordPrefabInstancePropertyModifications(tpd);
+        Debug.Log("[VRTestSceneBuilder] カメラの TrackedPoseDriver を Ignore Tracking State にしました（Cardboard 対策）。");
     }
 
     // ---------------------------------------------------------------- 攻撃まわり
