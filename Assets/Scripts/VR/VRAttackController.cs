@@ -34,6 +34,13 @@ public class VRAttackController : MonoBehaviour
     [Tooltip("攻撃後、次に攻撃できるまでの秒数")]
     public float cooldown = 0.5f;
 
+    [Header("弾数")]
+    [Tooltip("持てる弾の最大数。0 なら制限なし（撃ち放題）")]
+    [Min(0)] public int maxAmmo = 0;
+    [Tooltip("開始時の弾数")]
+    [Min(0)] public int startAmmo = 0;
+
+    [Header("演出")]
     [Tooltip("命中時に相手の位置に出すエフェクト（任意）")]
     public GameObject hitEffectPrefab;
     public float hitEffectLifetime = 2f;
@@ -50,12 +57,31 @@ public class VRAttackController : MonoBehaviour
 
     public bool IsCoolingDown => Time.time < _nextAttackTime;
 
+    /// <summary>今の弾数（maxAmmo が 0 のときは使わない）</summary>
+    public int Ammo { get; private set; }
+    public bool UsesAmmo => maxAmmo > 0;
+    public bool HasAmmo => !UsesAmmo || Ammo > 0;
+    public bool IsAmmoFull => UsesAmmo && Ammo >= maxAmmo;
+
     bool UsesDwell => mode != TriggerMode.Button;
     bool UsesButton => mode != TriggerMode.Dwell;
 
     void Reset()
     {
         aimer = GetComponent<GazeAimer>();
+    }
+
+    void Awake()
+    {
+        Ammo = Mathf.Clamp(startAmmo, 0, maxAmmo);
+    }
+
+    /// <summary>弾を増やす（最大数まで）。増えたら true</summary>
+    public bool AddAmmo(int amount = 1)
+    {
+        if (!UsesAmmo || amount <= 0 || Ammo >= maxAmmo) return false;
+        Ammo = Mathf.Min(Ammo + amount, maxAmmo);
+        return true;
     }
 
     void OnEnable()
@@ -76,7 +102,8 @@ public class VRAttackController : MonoBehaviour
             _dwellTimer = 0f;
         }
 
-        if (target == null || IsCoolingDown)
+        // 弾切れのときは見つめても溜まらない
+        if (target == null || IsCoolingDown || !HasAmmo)
         {
             _dwellTimer = 0f;
             DwellProgress = 0f;
@@ -120,6 +147,7 @@ public class VRAttackController : MonoBehaviour
         _nextAttackTime = Time.time + cooldown;
         _dwellTimer = 0f;
         DwellProgress = 0f;
+        if (UsesAmmo) Ammo--;
 
         target.ReceiveHit();
 

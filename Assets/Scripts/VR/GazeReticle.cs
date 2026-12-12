@@ -60,7 +60,7 @@ public class GazeReticle : MonoBehaviour
         UpdateDepth();
 
         bool aimed = aimer != null && aimer.CurrentTarget != null;
-        bool cooling = attack != null && attack.IsCoolingDown;
+        bool cooling = attack != null && (attack.IsCoolingDown || !attack.HasAmmo); // 弾切れも灰色
         float progress = attack != null ? attack.DwellProgress : 0f;
         Color crossColor = cooling ? cooldownColor : aimed ? aimedColor : idleColor;
 

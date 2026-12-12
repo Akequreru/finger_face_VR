@@ -127,6 +127,24 @@ public static class VRTestSceneBuilder
 
         var recenter = GetOrAdd<VRRecenter>(go, out added);
         if (added) recenter.origin = rig;
+
+        // だるまさんがころんだ（振り向き・見張り・弾のチャージ）
+        var turn = GetOrAdd<DarumaTurnController>(go, out added);
+        if (added)
+        {
+            turn.aimer = aimer;
+            turn.attack = attack;
+            // 弾は背中を向けている間に貯める（Max Ammo を 0 に戻すと撃ち放題）
+            Undo.RecordObject(attack, "Enable Ammo");
+            attack.maxAmmo = 5;
+        }
+
+        var darumaHud = GetOrAdd<DarumaHud>(go, out added);
+        if (added)
+        {
+            darumaHud.turn = turn;
+            darumaHud.attack = attack;
+        }
     }
 
     static T GetOrAdd<T>(GameObject go, out bool added) where T : Component
@@ -207,18 +225,44 @@ public static class VRTestSceneBuilder
         ground.transform.SetParent(root.transform, false);
         ground.transform.localScale = new Vector3(20f, 1f, 20f);
 
+        // フィールドは前方（+Z）の180°の扇形。VRは原点にいて、後ろ（-Z）を向くと弾が貯まる
         // 壁（Displayプレイヤーが隠れる遮蔽物）
         CreateWall(root.transform, "Wall A", new Vector3(-12f, 0f, 25f), 0f);
         CreateWall(root.transform, "Wall B", new Vector3(15f, 0f, 30f), 20f);
-        CreateWall(root.transform, "Wall C", new Vector3(28f, 0f, -5f), 90f);
-        CreateWall(root.transform, "Wall D", new Vector3(-25f, 0f, -20f), 45f);
+        CreateWall(root.transform, "Wall C", new Vector3(30f, 0f, 12f), 70f);   // 右寄り
+        CreateWall(root.transform, "Wall D", new Vector3(-30f, 0f, 14f), -60f); // 左寄り
 
         // ダミー敵（人間サイズ）。壁の裏を通るように往復させる
         CreateTarget(root.transform, "Dummy 1", new Vector3(-20f, 0f, 28f), new Vector3(16f, 0f, 0f));
         CreateTarget(root.transform, "Dummy 2", new Vector3(8f, 0f, 34f), new Vector3(14f, 0f, 5f));
-        CreateTarget(root.transform, "Dummy 3", new Vector3(31f, 0f, -14f), new Vector3(0f, 0f, 18f));
-        CreateTarget(root.transform, "Dummy 4", new Vector3(-30f, 0f, -14f), Vector3.zero);       // 止まっている
-        CreateTarget(root.transform, "Dummy 5 (Behind)", new Vector3(0f, 0f, -35f), new Vector3(12f, 0f, 0f)); // 背後
+        CreateTarget(root.transform, "Dummy 3", new Vector3(42f, 0f, 4f), new Vector3(-6f, 0f, 14f));
+        CreateTarget(root.transform, "Dummy 4", new Vector3(-38f, 0f, 10f), Vector3.zero);           // 開けた場所で止まっている
+        CreateTarget(root.transform, "Dummy 5", new Vector3(4f, 0f, 44f), new Vector3(-8f, 0f, -10f)); // 正面の開けた場所を行き来
+    }
+
+    [MenuItem("Tools/VR/テスト環境（壁・ダミー）を作り直す")]
+    static void RebuildEnvironment()
+    {
+        var scene = EditorSceneManager.GetActiveScene();
+        if (scene.name == "SampleScene")
+        {
+            EditorUtility.DisplayDialog("VRテストシーン", "SampleScene は共有シーンなので実行できません。", "OK");
+            return;
+        }
+        if (!EditorUtility.DisplayDialog("VRテストシーン",
+                $"シーン「{scene.name}」の「{EnvironmentName}」を削除して、今の配置で作り直します。",
+                "作り直す", "キャンセル"))
+            return;
+
+        Undo.SetCurrentGroupName("VRテスト環境を作り直す");
+        int undoGroup = Undo.GetCurrentGroup();
+
+        foreach (var g in scene.GetRootGameObjects().Where(r => r.name == EnvironmentName).ToArray())
+            Undo.DestroyObjectImmediate(g);
+        BuildEnvironment();
+
+        Undo.CollapseUndoOperations(undoGroup);
+        EditorSceneManager.MarkSceneDirty(scene);
     }
 
     static void CreateWall(Transform parent, string name, Vector3 pos, float yaw)
@@ -239,11 +283,9 @@ public static class VRTestSceneBuilder
 
         body.AddComponent<VRTarget>();
 
-        if (moveOffset != Vector3.zero)
-        {
-            var mover = body.AddComponent<DummyTargetMover>();
-            mover.moveOffset = moveOffset;
-        }
+        // 止まっているダミーにも付ける（振り向きへの反応と、倒されたときの復活のため）
+        var mover = body.AddComponent<DummyTargetMover>();
+        mover.moveOffset = moveOffset;
     }
 
     // ---------------------------------------------------------------- ユーティリティ

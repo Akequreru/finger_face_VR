@@ -41,6 +41,10 @@ public class OffscreenTargetIndicator : MonoBehaviour
         Transform head = aimer.Head;
         VRTarget target = FindClosestOffscreenTarget(head, out Vector3 localDir);
 
+        // だるまさんがころんだ：背中を向けている間は相手の位置を教えない
+        var turn = DarumaTurnController.Current;
+        if (turn != null && !turn.IsFacingField) target = null;
+
         if (target == null)
         {
             _hud.gameObject.SetActive(false);
