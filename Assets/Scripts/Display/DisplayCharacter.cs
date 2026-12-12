@@ -108,6 +108,9 @@ public class DisplayCharacter : MonoBehaviour
         if (field != null) center = field.transform.position;
     }
 
+    /// <summary>銃声を、このキャラの位置から聞こえる音にする。falseなら、どこにいても同じ大きさ。</summary>
+    public void SetSound3D(bool on) => GunSound.Set3D(fireSound, on);
+
     /// <summary>場から消えて、一人称の画面も止める。</summary>
     public void Despawn()
     {
