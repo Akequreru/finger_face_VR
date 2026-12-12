@@ -220,6 +220,7 @@ public class DisplaySpawn : MonoBehaviour
             overhead = new GameObject("OverheadCamera").AddComponent<Camera>();
             overhead.orthographic = true;
             overhead.stereoTargetEye = StereoTargetEyeMask.None; // VRには映さない
+            overhead.cullingMask = GetComponentInChildren<Camera>(true).cullingMask; // 映す物は目のカメラと同じ
         }
         if (screen != null) overhead.rect = screen.Viewport;
         var rotation = Quaternion.LookRotation(Vector3.down, forward);

@@ -58,6 +58,7 @@ public class Bullet : MonoBehaviour
         var point = hit.distance > 0f ? hit.point : transform.position;
         if (impactPrefab != null) Instantiate(impactPrefab, point, Quaternion.identity);
         if (hit.collider.TryGetComponent<ShotTarget>(out var target)) target.Hit();
+        if (hit.collider.TryGetComponent<VRHealth>(out var vr)) vr.Hit();
         Impacted?.Invoke(hit);
         Destroy(gameObject);
     }

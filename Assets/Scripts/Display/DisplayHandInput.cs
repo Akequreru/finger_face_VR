@@ -12,7 +12,7 @@ public class DisplayHandInput : MonoBehaviour
 
     void OnFired(Vector2 point)
     {
-        if (receiver.IsCommandMode || receiver.IsHideMode) return;
+        if (MatchJudge.IsOver || receiver.IsCommandMode || receiver.IsHideMode) return;
         // 出る場所を選んでいる間は、撃つ操作が「ここに出る」になる
         if (spawn.IsSelecting) spawn.Select(point);
         else character.Shoot(point);

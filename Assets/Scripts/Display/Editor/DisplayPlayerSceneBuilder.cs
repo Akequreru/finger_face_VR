@@ -17,9 +17,12 @@ public static class DisplayPlayerSceneBuilder
     const string MaterialFolder = "Assets/Materials/Display";
 
     [MenuItem("Tools/Display Player/Create Prefab And Test Scene")]
-    public static void Create()
+    public static void Create() => CreateScene(ScenePath);
+
+    /// <summary>指定の場所にテストシーンを作る。保存の確認でやめたらfalse。</summary>
+    public static bool CreateScene(string scenePath)
     {
-        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
 
         System.IO.Directory.CreateDirectory("Assets/Prefabs");
         System.IO.Directory.CreateDirectory(MaterialFolder);
@@ -39,9 +42,10 @@ public static class DisplayPlayerSceneBuilder
 
         BuildStage();
 
-        EditorSceneManager.SaveScene(scene, ScenePath);
+        EditorSceneManager.SaveScene(scene, scenePath);
         AssetDatabase.SaveAssets();
-        Debug.Log($"Created {PrefabPath} and {ScenePath}");
+        Debug.Log($"Created {PrefabPath} and {scenePath}");
+        return true;
     }
 
     /// <summary>2人目を置く。色と受信ポートを変える。2人プレイを選んだときだけ使う。</summary>
@@ -184,6 +188,7 @@ public static class DisplayPlayerSceneBuilder
         floor.GetComponent<Renderer>().sharedMaterial = floorMaterial;
 
         BuildCovers();
+        BuildGoal();
 
         // 近い・遠い・高い・物陰から少し出ている的
         var positions = new[]
@@ -225,6 +230,23 @@ public static class DisplayPlayerSceneBuilder
                 cover.AddComponent<Cover>();
             }
         }
+    }
+
+    /// <summary>扇の中心の手前にゴールの円を置き、勝敗を決める役も置く。</summary>
+    static void BuildGoal()
+    {
+        var goal = new GameObject("Goal").AddComponent<Goal>();
+        goal.transform.position = Object.FindAnyObjectByType<FieldCenter>().transform.position;
+
+        var mark = GameObject.CreatePrimitive(PrimitiveType.Cylinder); // 床の目印。当たり判定は付けない
+        mark.name = "GoalMark";
+        Object.DestroyImmediate(mark.GetComponent<Collider>());
+        mark.transform.SetParent(goal.transform, false);
+        mark.transform.localPosition = new Vector3(0f, 0.01f, 0f);
+        mark.transform.localScale = new Vector3(goal.Radius * 2f, 0.005f, goal.Radius * 2f);
+        mark.GetComponent<Renderer>().sharedMaterial = MakeMaterial("Goal", new Color(0.95f, 0.8f, 0.2f));
+
+        new GameObject("MatchJudge").AddComponent<MatchJudge>();
     }
 
     static GameObject Box(string name, Vector3 position, Vector3 scale, Material material)

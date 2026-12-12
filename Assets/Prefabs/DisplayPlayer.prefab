@@ -331,6 +331,8 @@ MonoBehaviour:
   viewMargin: 2
   markerColor: {r: 0.2, g: 0.6, b: 1, a: 1}
   selectedColor: {r: 1, g: 0.85, b: 0.1, a: 1}
+  takenColor: {r: 0.9, g: 0.15, b: 0.15, a: 1}
+  takenRadius: 1.5
 --- !u!114 &8280083066803547717
 MonoBehaviour:
   m_ObjectHideFlags: 0
