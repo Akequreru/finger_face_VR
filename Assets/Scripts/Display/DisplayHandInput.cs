@@ -1,0 +1,70 @@
+using UnityEngine;
+
+/// <summary>手の入力を、キャラへの命令に変える。通信対戦にするときはここを差し替える。</summary>
+public class DisplayHandInput : MonoBehaviour
+{
+    [SerializeField] HandAimReceiver receiver;
+    [SerializeField] DisplayCharacter character;
+    [SerializeField] DisplaySpawn spawn;
+
+    void OnEnable() => receiver.Fired += OnFired;
+    void OnDisable() => receiver.Fired -= OnFired;
+
+    void OnFired(Vector2 point)
+    {
+        if (receiver.IsCommandMode || receiver.IsHideMode) return;
+        // 出る場所を選んでいる間は、撃つ操作が「ここに出る」になる
+        if (spawn.IsSelecting) spawn.Select(point);
+        else character.Shoot(point);
+    }
+
+    HandMove lastMove;
+    PlayerScreen screen;
+
+    void Awake() => screen = GetComponent<PlayerScreen>();
+
+    void Update()
+    {
+        if (spawn.IsSelecting)
+        {
+            lastMove = HandMove.Stop;
+            if (receiver.HasHand && !receiver.IsCalibrating) spawn.Highlight(receiver.Aim);
+            return;
+        }
+        character.SetHiding(receiver.IsHideMode);
+        if (receiver.IsCalibrating) return;
+        var move = receiver.Move;
+        if (receiver.IsCommandMode)
+        {
+            // 手を倒した瞬間に一度だけ指示する。あとはグーを出すまでキャラが歩き続ける
+            if (move != HandMove.Stop && move != lastMove) character.Walk(Side(move));
+        }
+        else if (receiver.HasHand && !receiver.IsHideMode) character.AimAt(receiver.Aim);
+        lastMove = move;
+    }
+
+    void OnGUI()
+    {
+        if (spawn.IsSelecting) return;
+        var area = PlayerScreen.AreaOf(screen);
+        GUI.BeginGroup(area);
+        if (receiver.IsHideMode) DrawHiding(area.size);
+        if (receiver.IsCommandMode) CommandModeOverlay.Draw(receiver.Move, character.IsMoving, area.size);
+        GUI.EndGroup();
+    }
+
+    void DrawHiding(Vector2 size)
+    {
+        var style = new GUIStyle(GUI.skin.label)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontSize = Screen.height / 18,
+            fontStyle = FontStyle.Bold,
+        };
+        style.normal.textColor = Color.white;
+        GUI.Label(new Rect(0, size.y * 0.08f, size.x, size.y * 0.1f),
+            character.IsMoving ? "隠れに移動中" : "隠れています", style);
+    }
+
+    static int Side(HandMove move) => move == HandMove.Left ? -1 : move == HandMove.Right ? 1 : 0;
+}

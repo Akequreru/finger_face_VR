@@ -1,0 +1,4 @@
+mediapipe
+opencv-contrib-python
+numpy
+pyobjc-framework-Cocoa; sys_platform == "darwin"  # 左手デバイス用
