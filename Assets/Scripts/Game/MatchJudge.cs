@@ -7,7 +7,7 @@ using UnityEngine;
 public class MatchJudge : MonoBehaviour
 {
     /// <summary>勝敗が決まったか。決まった後は、撃つ・撃たれるなどを受け付けない。</summary>
-    public static bool IsOver { get; private set; }
+    public static bool IsOver { get; internal set; }
 
     Goal goal;
     VRHealth vr; // VRがいないシーンではnull

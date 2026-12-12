@@ -31,15 +31,24 @@ public class DisplayHandInput : MonoBehaviour
             if (receiver.HasHand && !receiver.IsCalibrating) spawn.Highlight(receiver.Aim);
             return;
         }
+        // 隠れるのはグーのときだけ。手を見失っただけでは隠れない
         character.SetHiding(receiver.IsHideMode);
         if (receiver.IsCalibrating) return;
         var move = receiver.Move;
         if (receiver.IsCommandMode)
         {
             // 手を倒した瞬間に一度だけ指示する。あとはグーを出すまでキャラが歩き続ける
-            if (move != HandMove.Stop && move != lastMove) character.Walk(Side(move));
+            if (move != HandMove.Stop && move != lastMove)
+            {
+                if (character.IsDuel) character.RunToCover(Direction(move));
+                else if (move != HandMove.Back) character.Walk(Side(move)); // だるまモードは後ろに下がれない
+            }
         }
-        else if (receiver.HasHand && !receiver.IsHideMode) character.AimAt(receiver.Aim);
+        else if (receiver.HasHand && !receiver.IsHideMode)
+        {
+            character.Pan(receiver.Aim.x);
+            character.AimAt(receiver.Aim);
+        }
         lastMove = move;
     }
 
@@ -49,7 +58,7 @@ public class DisplayHandInput : MonoBehaviour
         var area = PlayerScreen.AreaOf(screen);
         GUI.BeginGroup(area);
         if (receiver.IsHideMode) DrawHiding(area.size);
-        if (receiver.IsCommandMode) CommandModeOverlay.Draw(receiver.Move, character.IsMoving, area.size);
+        if (receiver.IsCommandMode) CommandModeOverlay.Draw(receiver.Move, character.IsMoving, area.size, character.IsDuel);
         GUI.EndGroup();
     }
 
@@ -65,6 +74,14 @@ public class DisplayHandInput : MonoBehaviour
         GUI.Label(new Rect(0, size.y * 0.08f, size.x, size.y * 0.1f),
             character.IsMoving ? "隠れに移動中" : "隠れています", style);
     }
+
+    static Vector3 Direction(HandMove move) => move switch
+    {
+        HandMove.Left => Vector3.left,
+        HandMove.Right => Vector3.right,
+        HandMove.Back => Vector3.back,
+        _ => Vector3.forward,
+    };
 
     static int Side(HandMove move) => move == HandMove.Left ? -1 : move == HandMove.Right ? 1 : 0;
 }

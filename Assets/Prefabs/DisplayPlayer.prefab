@@ -309,6 +309,12 @@ MonoBehaviour:
   bodyRadius: 0.45
   crouchHeight: 0.5
   crouchSeconds: 0.15
+  staggerSeconds: 1
+  panEdge: 0.15
+  panSpeed: 90
+  assistRadius: 0.06
+  assistStrength: 0.5
+  sideStep: 3
 --- !u!114 &2189951984583392562
 MonoBehaviour:
   m_ObjectHideFlags: 0

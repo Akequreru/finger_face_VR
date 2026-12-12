@@ -5,7 +5,7 @@ using System.Text;
 using UnityEngine;
 
 /// <summary>移動指示。</summary>
-public enum HandMove { Stop, Forward, Left, Right }
+public enum HandMove { Stop, Forward, Left, Right, Back }
 
 /// <summary>
 /// Tools/hand_tracking/hand_aim.py からのUDPを受け取る。
