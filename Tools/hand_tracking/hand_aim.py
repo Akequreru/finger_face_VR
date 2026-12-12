@@ -5,6 +5,7 @@
 
 キー: C=キャリブレーション(2人プレイでは1=1Pだけ、2=2Pだけもできる) / L=記録の開始・停止 / R=記録の取り直し / Space(か左手デバイスのボタン)=撃ったつもりの印(記録中) /
       V=カメラ映像の表示切替 / F=全画面切替 / Q,Esc=終了
+Windowsではマウスのサイドボタンも使える: 戻る=撃ったつもり・おかしかったの印 / 進む=記録の開始・保存
 """
 import argparse
 import json
@@ -194,6 +195,30 @@ def open_remote():
         return None
 
 
+class SideButtons:
+    """マウスのサイドボタン(Windowsのみ)。手を映す位置まで離れても、記録を操作できるように。"""
+    CODES = {"mark": 0x05, "record": 0x06}  # 戻る、進む
+
+    def __init__(self):
+        self.user32 = None
+        if sys.platform == "win32":
+            import ctypes
+            self.user32 = ctypes.windll.user32
+        self.down = dict.fromkeys(self.CODES, False)
+
+    def pressed(self):
+        """今のコマで新しく押されたボタンの名前。"""
+        names = []
+        for name, code in self.CODES.items():
+            state = self.user32.GetAsyncKeyState(code) if self.user32 else 0
+            down = bool(state & 0x8000)
+            # 下位ビットは、コマの間に押して離した分
+            if (down or state & 1) and not self.down[name]:
+                names.append(name)
+            self.down[name] = down
+        return names
+
+
 class Recorder:
     """調整用の記録。1回の起動中に何度でも取り直せる。"""
 
@@ -254,7 +279,8 @@ def draw_gesture(canvas, g, bottom):
     text(canvas, f"move: {g.move.upper()}", bottom - 105, (0, 255, 255) if g.move != gesture.STOP else (255, 255, 255))
     if g.pose == gesture.OPEN:
         text(canvas, f"tilt {g.tilt:+.0f}  side {g.side:+.0f}", bottom - 70)
-    arrow = {gesture.FORWARD: (0, -1), gesture.LEFT: (-0.7, -0.7), gesture.RIGHT: (0.7, -0.7)}.get(g.move)
+    arrow = {gesture.FORWARD: (0, -1), gesture.LEFT: (-0.7, -0.7), gesture.RIGHT: (0.7, -0.7),
+             gesture.BACK: (0, 0.5)}.get(g.move)
     if arrow:
         start = (330, bottom - 60)
         end = (int(start[0] + arrow[0] * 90), int(start[1] + arrow[1] * 90))
@@ -361,7 +387,7 @@ class Player:
             self.aim = self.smoother.add(now, self.calib.apply(self.feature_median.add(feature)))
             self.raw_lift = finger_lift(image_pts, aspect)
             self.lift = float(self.lift_median.add(self.raw_lift))
-            self.gesture.update(now, world_pts)
+            self.gesture.update(now, world_pts, image_pts, aspect)
             if self.calibrator is None:
                 self._fire(now, button)
         elif now - self.last_seen > config.LOST_RESET_SEC:
@@ -488,13 +514,17 @@ def main():
     parser.add_argument("--log", action="store_true", help="起動と同時にlift_log_日時.csvへの記録を始める(Lキーでも開始できる)")
     parser.add_argument("--players", type=int, choices=[1, 2], default=1,
                         help="2なら映像を左右に分けて、2人の手を認識する")
+    parser.add_argument("--hd", action="store_true",
+                        help="1280x720で撮る。2人で手が小さく映るとき用(コマ数が落ちないか画面のfpsで確かめる)")
     args = parser.parse_args()
 
     # DirectShowはWindows専用
     backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
     cap = cv2.VideoCapture(args.camera, backend)
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, config.FRAME_WIDTH)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, config.FRAME_HEIGHT)
+    if args.hd:  # 720pは非圧縮だとコマ数が出ないカメラが多いので、MJPGにする
+        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280 if args.hd else config.FRAME_WIDTH)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720 if args.hd else config.FRAME_HEIGHT)
     cap.set(cv2.CAP_PROP_FPS, 30)
     if not cap.isOpened():
         raise SystemExit(f"camera {args.camera} を開けません")
@@ -507,6 +537,7 @@ def main():
     pool = ThreadPoolExecutor(2)
     sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     buttons = open_remote()
+    side_buttons = SideButtons()
     last_ms = -1
     fullscreen = False
     fps = 0.0
@@ -530,6 +561,12 @@ def main():
             results = list(pool.map(lambda p: p.detect(frame, last_ms), players))
 
             button = buttons is not None and buttons.pressed()
+            for name in side_buttons.pressed():
+                for p in players:
+                    if name == "record":
+                        p.toggle_recording()
+                    elif p.recorder.recording:
+                        p.recorder.mark += 1
             for p, result in zip(players, results):
                 p.read_commands(now)
                 p.update(now, frame, result, button and p.index == 0)  # 左手デバイスは1P用
