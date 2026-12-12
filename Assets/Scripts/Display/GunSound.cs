@@ -3,6 +3,8 @@ using UnityEngine;
 /// <summary>銃の音を鳴らすスピーカーを作る。音の素材はAssets/Resources/Sounds/に置く。</summary>
 public static class GunSound
 {
+    const float Volume3D = 0.6f; // 3Dで鳴らすとき(だるまに聞こえる音)の大きさ。1が元の音
+
     /// <summary>ownerに、nameの音を鳴らすAudioSourceを足す。初めは、どこにいても同じ大きさで聞こえる。</summary>
     public static AudioSource AddSource(GameObject owner, string name)
     {
@@ -21,5 +23,9 @@ public static class GunSound
     }
 
     /// <summary>trueなら、ownerの位置から聞こえる(距離で大きさが変わり、左右の方向が付く)。</summary>
-    public static void Set3D(AudioSource source, bool on) => source.spatialBlend = on ? 1f : 0f;
+    public static void Set3D(AudioSource source, bool on)
+    {
+        source.spatialBlend = on ? 1f : 0f;
+        source.volume = on ? Volume3D : 1f;
+    }
 }
