@@ -25,7 +25,7 @@ public class DisplaySpawn : MonoBehaviour
     [SerializeField] float respawnWait = 3f;
     [Tooltip("倒された後、この秒数以内に選ばなければランダムな位置に出る")]
     [SerializeField] float selectLimit = 5f;
-    [SerializeField] float markerSize = 1.2f;
+    [SerializeField] float markerSize = 5f;
     [Tooltip("上から見た画面で、遮蔽物の外側に空ける余白(m)")]
     [SerializeField] float viewMargin = 2f;
     [SerializeField] Color markerColor = new Color(0.2f, 0.6f, 1f);

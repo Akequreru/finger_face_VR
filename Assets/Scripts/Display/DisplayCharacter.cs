@@ -15,7 +15,7 @@ public class DisplayCharacter : MonoBehaviour
     [SerializeField] float maxDistance = 100f;
     [SerializeField] float recoilDistance = 0.12f;
     [SerializeField] float recoilRecoverSeconds = 0.12f;
-    [SerializeField] float walkSpeed = 2.5f;
+    [SerializeField] float walkSpeed = 3f;
     [Tooltip("遮蔽物の面からこの距離に隠れる。近すぎると銃口が壁の向こうに出る")]
     [SerializeField] float coverStandoff = 1f;
     [SerializeField] float bodyRadius = 0.45f;
@@ -25,6 +25,9 @@ public class DisplayCharacter : MonoBehaviour
 
     /// <summary>撃ったとき。引数は飛び始めた弾。後でGameManagerが受け取る。</summary>
     public event Action<Bullet> Shot;
+
+    /// <summary>遮蔽物の裏でしゃがみきって、止まっている。VRからは見えない扱いにする。</summary>
+    public bool IsConcealed => IsAlive && IsHiding && !IsMoving && crouch >= 1f && CoverAhead(transform.forward, 2.5f) != null;
 
     Vector3 gunRest;
     float recoil; // 1=反動の直後、0=元の位置
@@ -292,11 +295,14 @@ public class DisplayCharacter : MonoBehaviour
         FaceCenter();
     }
 
-    /// <summary>画面のその位置に見えている場所。</summary>
+    /// <summary>画面のその位置にある場所。弾がすり抜けるので、遮蔽物は飛ばしてその奥を狙う。</summary>
     Vector3 TargetPoint(Vector2 viewportPoint)
     {
         var ray = eyeCamera.ViewportPointToRay(viewportPoint);
-        return Physics.Raycast(ray, out var hit, maxDistance) ? hit.point : ray.GetPoint(maxDistance);
+        float distance = maxDistance;
+        foreach (var hit in Physics.RaycastAll(ray, maxDistance))
+            if (hit.distance < distance && !hit.collider.TryGetComponent<Cover>(out _)) distance = hit.distance;
+        return ray.GetPoint(distance);
     }
 
     void Update()

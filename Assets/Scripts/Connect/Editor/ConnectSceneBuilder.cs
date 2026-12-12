@@ -9,8 +9,9 @@ using UnityEngine;
 public static class ConnectSceneBuilder
 {
     const string ScenePath = "Assets/Scenes/Test/ConnectTest.unity";
-    // 高いほど遮蔽物の裏が見える。この高さなら、しゃがめば隠れられる
-    const float EyeHeight = 3.5f;
+    // 高いほど遮蔽物の裏が見える。今のフィールドの広さと遮蔽物の高さなら、しゃがめば隠れられる
+    const float EyeHeight = 10f;
+    const float BodyRadius = 3.5f;
 
     [MenuItem("Tools/Connect/Create Connect Test Scene")]
     public static void Create()
@@ -33,7 +34,7 @@ public static class ConnectSceneBuilder
     {
         var aimPoint = new GameObject("AimPoint").transform; // しゃがむと一緒に下がる
         aimPoint.SetParent(player.transform, false);
-        aimPoint.localPosition = new Vector3(0f, 1.2f, 0f);
+        aimPoint.localPosition = new Vector3(0f, 1.6f, 0f); // 頭の高さ。頭が見えていれば狙える
 
         var body = player.transform.Find("Body").GetComponent<Renderer>();
         var target = player.AddComponent<VRTarget>();
@@ -55,7 +56,7 @@ public static class ConnectSceneBuilder
 
         var go = new GameObject("VRPlayer");
         go.transform.position = center + Vector3.up * EyeHeight;
-        go.transform.rotation = Quaternion.Euler(10f, 0f, 0f); // 最初は背中を向けている
+        go.transform.rotation = Quaternion.Euler(20f, 0f, 0f); // 最初は背中を向けている
         var camera = go.AddComponent<Camera>();
         camera.nearClipPlane = 0.05f;
         camera.fieldOfView = 75f;
@@ -93,17 +94,18 @@ public static class ConnectSceneBuilder
 
         // 手の側の弾が当たる判定。VRの目も中に入る大きさにする(中から出る視線はさえぎらない)
         var hitbox = root.AddComponent<CapsuleCollider>();
-        hitbox.center = new Vector3(0f, (EyeHeight + 0.7f) / 2f, 0f);
-        hitbox.height = EyeHeight + 0.7f;
-        hitbox.radius = 0.7f;
+        float top = EyeHeight + 2f;
+        hitbox.center = new Vector3(0f, top / 2f, 0f);
+        hitbox.height = top;
+        hitbox.radius = BodyRadius;
         root.AddComponent<VRHealth>();
 
         var red = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Display/Target.mat");
         var face = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Display/Glow.mat");
-        float neck = EyeHeight - 0.5f;
-        Part(PrimitiveType.Cylinder, root.transform, new Vector3(0f, neck / 2f, 0f), new Vector3(1f, neck / 2f, 1f), red);
-        Part(PrimitiveType.Sphere, root.transform, new Vector3(0f, EyeHeight, 0f), Vector3.one * 1.2f, red);
-        Part(PrimitiveType.Cube, root.transform, new Vector3(0f, EyeHeight, 0.6f), new Vector3(0.6f, 0.4f, 0.1f), face);
+        float neck = EyeHeight - 2f;
+        Part(PrimitiveType.Sphere, root.transform, new Vector3(0f, neck / 2f, 0f), new Vector3(BodyRadius * 2f, neck, BodyRadius * 2f), red);
+        Part(PrimitiveType.Sphere, root.transform, new Vector3(0f, EyeHeight, 0f), Vector3.one * 4.5f, red);
+        Part(PrimitiveType.Cube, root.transform, new Vector3(0f, EyeHeight, 2.2f), new Vector3(2.4f, 1.6f, 0.3f), face);
     }
 
     static void Part(PrimitiveType type, Transform parent, Vector3 position, Vector3 scale, Material material)

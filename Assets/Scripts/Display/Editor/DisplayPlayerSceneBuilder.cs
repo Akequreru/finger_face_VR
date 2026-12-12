@@ -15,6 +15,12 @@ public static class DisplayPlayerSceneBuilder
     const string ImpactPath = "Assets/Prefabs/Impact.prefab";
     const string ScenePath = "Assets/Scenes/Test/DisplayPlayerTest.unity";
     const string MaterialFolder = "Assets/Materials/Display";
+    const string FloorMeshPath = "Assets/Materials/Display/FanFloor.asset";
+
+    // フィールドは180度の扇形。扇の中心にVRが立ち、手の側は外周から-Z側を進んでくる
+    static readonly Vector3 Center = new Vector3(0f, 0f, 15f);
+    const float FloorRadius = 52f;
+    const float FloorHalfAngle = 95f;
 
     [MenuItem("Tools/Display Player/Create Prefab And Test Scene")]
     public static void Create() => CreateScene(ScenePath);
@@ -182,10 +188,7 @@ public static class DisplayPlayerSceneBuilder
         var floorMaterial = MakeMaterial("Floor", new Color(0.55f, 0.57f, 0.6f));
         var targetMaterial = MakeMaterial("Target", new Color(0.85f, 0.2f, 0.2f));
 
-        var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
-        floor.name = "Floor";
-        floor.transform.localScale = new Vector3(3, 1, 3);
-        floor.GetComponent<Renderer>().sharedMaterial = floorMaterial;
+        BuildFloor(floorMaterial);
 
         BuildCovers();
         BuildGoal();
@@ -193,8 +196,8 @@ public static class DisplayPlayerSceneBuilder
         // 近い・遠い・高い・物陰から少し出ている的
         var positions = new[]
         {
-            new Vector3(-1.5f, 1.2f, -1), new Vector3(1.8f, 2.2f, 0), new Vector3(-4, 2f, 3),
-            new Vector3(0, 1.4f, 4), new Vector3(4.6f, 1f, 4), new Vector3(0, 3.2f, 7),
+            new Vector3(-4f, 1.2f, -6), new Vector3(4.5f, 2.2f, -4), new Vector3(-10, 2f, 4),
+            new Vector3(0, 1.4f, 6), new Vector3(11.5f, 1f, 6), new Vector3(0, 3.2f, 14),
         };
         for (int i = 0; i < positions.Length; i++)
         {
@@ -202,30 +205,74 @@ public static class DisplayPlayerSceneBuilder
         }
     }
 
+    /// <summary>扇形の床と、中心のVRの足元の丸い床。床がない所へは歩けない。</summary>
+    static void BuildFloor(Material material)
+    {
+        const int steps = 48;
+        var vertices = new Vector3[steps + 2]; // 0番が扇の中心
+        var triangles = new int[steps * 3];
+        for (int i = 0; i <= steps; i++)
+        {
+            float angle = Mathf.Lerp(-FloorHalfAngle, FloorHalfAngle, (float)i / steps) * Mathf.Deg2Rad;
+            vertices[i + 1] = new Vector3(Mathf.Sin(angle), 0f, -Mathf.Cos(angle)) * FloorRadius;
+        }
+        for (int i = 0; i < steps; i++)
+            (triangles[i * 3], triangles[i * 3 + 1], triangles[i * 3 + 2]) = (0, i + 2, i + 1); // 上が表
+
+        var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(FloorMeshPath);
+        if (mesh == null)
+        {
+            mesh = new Mesh { name = "FanFloor" };
+            AssetDatabase.CreateAsset(mesh, FloorMeshPath);
+        }
+        mesh.Clear();
+        mesh.vertices = vertices;
+        mesh.triangles = triangles;
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        EditorUtility.SetDirty(mesh);
+
+        var floor = new GameObject("Floor");
+        floor.transform.position = Center;
+        floor.AddComponent<MeshFilter>().sharedMesh = mesh;
+        floor.AddComponent<MeshRenderer>().sharedMaterial = material;
+        floor.AddComponent<MeshCollider>().sharedMesh = mesh;
+
+        var stand = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        stand.name = "VRStand";
+        Object.DestroyImmediate(stand.GetComponent<Collider>());
+        stand.transform.position = Center + Vector3.down * 0.02f;
+        stand.transform.localScale = new Vector3(12f, 0.01f, 12f);
+        stand.GetComponent<Renderer>().sharedMaterial = material;
+    }
+
     /// <summary>
-    /// 扇の中心(VRの位置)を置き、その周りに弧を描いて3列の遮蔽物を並べる。
+    /// 扇の中心(VRの位置)を置き、その周りに弧を描いて6列の遮蔽物を並べる。
     /// 高さは、後ろから銃で上を越えて撃てる程度。
     /// </summary>
     public static void BuildCovers()
     {
         var material = MakeMaterial("Cover", new Color(0.45f, 0.35f, 0.25f));
-        var center = new Vector3(0f, 0f, 7.5f);
-        new GameObject("FieldCenter").AddComponent<FieldCenter>().transform.position = center;
+        new GameObject("FieldCenter").AddComponent<FieldCenter>().transform.position = Center;
 
         // 中心からの距離と、置く角度(0が手の側の正面)。奥の列(中心から遠い列)が出撃位置になる
         var rows = new[]
         {
-            (radius: 12f, angles: new[] { -60f, -30f, 0f, 30f, 60f }),
-            (radius: 8f, angles: new[] { -45f, 0f, 45f }),
-            (radius: 4.5f, angles: new[] { -35f, 35f }),
+            // 列ごとに角度をずらして、まっすぐ見通せないようにする
+            (radius: 45f, angles: new[] { -75f, -60f, -45f, -30f, -15f, 0f, 15f, 30f, 45f, 60f, 75f }, height: 1.4f),
+            (radius: 37.5f, angles: new[] { -67.5f, -52.5f, -37.5f, -22.5f, -7.5f, 7.5f, 22.5f, 37.5f, 52.5f, 67.5f }, height: 1.4f),
+            (radius: 31f, angles: new[] { -72f, -54f, -36f, -18f, 0f, 18f, 36f, 54f, 72f }, height: 1.4f),
+            (radius: 24f, angles: new[] { -63f, -42f, -21f, 0f, 21f, 42f, 63f }, height: 1.4f),
+            (radius: 17f, angles: new[] { -60f, -30f, 0f, 30f, 60f }, height: 1.4f),
+            (radius: 12f, angles: new[] { -48f, -16f, 16f, 48f }, height: 1.4f),
         };
         for (int row = 0; row < rows.Length; row++)
         {
             for (int i = 0; i < rows[row].angles.Length; i++)
             {
                 var rotation = Quaternion.Euler(0f, -rows[row].angles[i], 0f);
-                var position = center + rotation * Vector3.back * rows[row].radius + Vector3.up * 0.6f;
-                var cover = Box($"Cover_{row}_{i}", position, new Vector3(1.8f, 1.2f, 0.6f), material);
+                var position = Center + rotation * Vector3.back * rows[row].radius + Vector3.up * (rows[row].height / 2f);
+                var cover = Box($"Cover_{row}_{i}", position, new Vector3(2.5f, rows[row].height, 0.6f), material);
                 cover.transform.rotation = rotation; // 面を中心に向ける
                 cover.AddComponent<Cover>();
             }

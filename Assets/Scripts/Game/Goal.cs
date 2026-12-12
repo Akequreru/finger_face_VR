@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>手の側のゴール。この円の中に1人でも入ったら、手の側の勝ち。位置と大きさは仮。</summary>
 public class Goal : MonoBehaviour
 {
-    [SerializeField] float radius = 2.5f;
+    [SerializeField] float radius = 5f;
 
     public bool Contains(Vector3 point)
     {

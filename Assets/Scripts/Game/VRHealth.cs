@@ -6,7 +6,7 @@ using UnityEngine;
 /// </summary>
 public class VRHealth : MonoBehaviour
 {
-    [SerializeField] int maxHp = 10;
+    [SerializeField] int maxHp = 30;
 
     public int MaxHp => maxHp;
     public int Hp { get; private set; }
