@@ -67,6 +67,7 @@ public class HandAimReceiver : MonoBehaviour
     int session;
     int fireCount;
     float lastReceived;
+    float nextPlayersRequest;
 
     public void StartCalibration() => Send("calibrate");
     public void CancelCalibration() => Send("cancel");
@@ -75,8 +76,16 @@ public class HandAimReceiver : MonoBehaviour
     /// <summary>記録に「今おかしかった」の印を付ける。</summary>
     public void AddMark() => Send("mark");
 
-    /// <summary>認識の人数を1人か2人に切り替える。</summary>
-    public void RequestPlayers(int count) => Send($"players{count}");
+    /// <summary>
+    /// 認識の人数(1人か2人)を合わせる。キャリブレーションも、その人数のものに切り替わる。
+    /// 毎フレーム呼ぶ。人数が違う間は伝え続けるので、認識を後から起動しても合う。
+    /// </summary>
+    public void KeepPlayers(int count)
+    {
+        if (Players == 0 || Players == count || Time.unscaledTime < nextPlayersRequest) return;
+        nextPlayersRequest = Time.unscaledTime + 2f;
+        Send($"players{count}");
+    }
 
     void Send(string command)
     {

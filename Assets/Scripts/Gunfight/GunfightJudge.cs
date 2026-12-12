@@ -11,20 +11,23 @@ public class GunfightJudge : MonoBehaviour
     [SerializeField] float dividerWidth = 4f;
 
     // 「もう一度」のボタンの位置(自分の画面の中。左下を0,0、右上を1,1とする)
-    static readonly Rect AgainButton = new Rect(0.25f, 0.24f, 0.5f, 0.16f);
+    static readonly Rect AgainButton = new Rect(0.25f, 0.3f, 0.5f, 0.15f);
+    // タイトルは1Pの画面だけに出す
+    static readonly Rect TitleButton = new Rect(0.25f, 0.12f, 0.5f, 0.13f);
     [Tooltip("結果が出てから、この秒数は撃っても「もう一度」にならない(勝った瞬間の発射で進まないように)")]
     [SerializeField] float againDelay = 1.5f;
 
     string[] results; // 決まるまではnull
     float resultTime;
+    bool titleRequested;
     bool restartRequested; // 撃った瞬間ではなく次のUpdateで始め直す(同じ発射で出撃位置まで決まらないように)
     System.Action<Vector2>[] handlers;
-    float nextRequest;
 
     void Awake()
     {
         MatchJudge.IsOver = false;
         Time.timeScale = 1f;
+        ConfigMenu.Ensure();
     }
 
     // どちらかが自分の「もう一度」を撃てば、もう一度
@@ -33,10 +36,12 @@ public class GunfightJudge : MonoBehaviour
         handlers = new System.Action<Vector2>[players.Length];
         for (int i = 0; i < players.Length; i++)
         {
+            bool first = i == 0;
             handlers[i] = point =>
             {
-                if (results != null && Time.unscaledTime - resultTime >= againDelay && AgainButton.Contains(point))
-                    restartRequested = true;
+                if (results == null || ConfigMenu.IsOpen || Time.unscaledTime - resultTime < againDelay) return;
+                if (AgainButton.Contains(point)) restartRequested = true;
+                else if (first && TitleButton.Contains(point)) titleRequested = true;
             };
             players[i].GetComponent<HandAimReceiver>().Fired += handlers[i];
         }
@@ -52,11 +57,14 @@ public class GunfightJudge : MonoBehaviour
 
     void Update()
     {
+        if (titleRequested)
+        {
+            titleRequested = false;
+            GameScenes.Load(GameScenes.Title);
+            return;
+        }
         if (restartRequested) Restart();
-        if (Time.unscaledTime < nextRequest) return;
-        nextRequest = Time.unscaledTime + 1f;
-        var receiver = players[0].GetComponent<HandAimReceiver>();
-        if (receiver.Players != 0 && receiver.Players != 2) receiver.RequestPlayers(2);
+        players[0].GetComponent<HandAimReceiver>().KeepPlayers(2);
     }
 
     // 弾はUpdateで当たるので、同時に倒れた場合も引き分けにできるようLateUpdateで見る
@@ -89,6 +97,7 @@ public class GunfightJudge : MonoBehaviour
 
     void OnGUI()
     {
+        if (ConfigMenu.IsOpen) return;
         // 結果の画面では、手の照準がボタンの上に見えるように奥へ描く
         GUI.depth = results == null ? -5 : 5;
         var label = new GUIStyle(GUI.skin.label)
@@ -121,12 +130,14 @@ public class GunfightJudge : MonoBehaviour
         Fill(new Rect(0, 0, Screen.width, h), new Color(0f, 0f, 0f, 0.55f));
         label.fontSize = Screen.height / 7;
         for (int i = 0; i < 2; i++) GUI.Label(new Rect(half * i, h * 0.3f, half, h * 0.2f), results[i], label);
-        var button = new GUIStyle(GUI.skin.button) { fontSize = Screen.height / 20 };
         for (int i = 0; i < 2; i++)
         {
-            var area = new Rect(half * i + AgainButton.x * half, (1f - AgainButton.yMax) * h,
-                AgainButton.width * half, AgainButton.height * h);
-            if (GUI.Button(area, "もう一度(撃って選ぶ)", button)) Restart(); // クリックでもよい
+            var receiver = players[i].GetComponent<HandAimReceiver>();
+            // クリックでもよい
+            if (GUI.Button(InHalf(AgainButton), "もう一度(撃って選ぶ)", Style(AgainButton))) restartRequested = true;
+            if (i == 0 && GUI.Button(InHalf(TitleButton), "タイトルへ", Style(TitleButton))) titleRequested = true;
+            GUIStyle Style(Rect r) => ShotMenu.ButtonStyle(0.045f, receiver.HasHand && r.Contains(receiver.Aim));
+            Rect InHalf(Rect r) => new Rect(half * (i + r.x), (1f - r.yMax) * h, r.width * half, r.height * h);
         }
     }
 

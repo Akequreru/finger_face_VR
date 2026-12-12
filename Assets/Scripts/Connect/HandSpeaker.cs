@@ -26,6 +26,8 @@ public class HandSpeaker : MonoBehaviour
     AudioListener ear; // だるまの耳
     AudioClip clip;
     short[] samples;   // 左右交互に並べた銃声
+    short[] output;    // 設定の音量を掛けたもの
+    int outputVolume = -1;
 
     /// <summary>まだなければ作る。</summary>
     public static void Ensure()
@@ -124,13 +126,40 @@ public class HandSpeaker : MonoBehaviour
 
     void Play()
     {
-        if (!player.Play(samples)) Open(device); // 抜き差しした後など。次の音から鳴るように開き直す
+        if (outputVolume != Config.Volume.Percent)
+        {
+            outputVolume = Config.Volume.Percent;
+            output = Array.ConvertAll(samples, value => (short)(value * outputVolume / 100));
+        }
+        player.Play(output);
     }
 
     void Update()
     {
         if (ear == null) MoveEar(); // だるまが後から出てきたとき
-        if (Keyboard.current == null || !Keyboard.current.oKey.wasPressedThisFrame) return;
+        if (player != null && player.Failed) Open(device); // 抜き差しした後など。次の音から鳴るように開き直す
+        if (Keyboard.current != null && Keyboard.current.oKey.wasPressedThisFrame) Switch();
+    }
+
+    /// <summary>選んであるスピーカーの名前。</summary>
+    public static string DeviceName
+    {
+        get
+        {
+            var name = PlayerPrefs.GetString(SaveKey, "");
+            return name == "" ? "なし(全員に同じ音)" : name;
+        }
+    }
+
+    /// <summary>次のスピーカーに切り替える。</summary>
+    public static void Next()
+    {
+        Ensure();
+        instance.Switch();
+    }
+
+    void Switch()
+    {
         // なし → 1つ目 → 2つ目 → … → なし
         var names = WaveOutPlayer.DeviceNames();
         int next = (device == "" ? -1 : names.IndexOf(device)) + 1;
@@ -158,6 +187,8 @@ public class HandSpeaker : MonoBehaviour
 public static class HandSpeaker
 {
     public static bool IsSplit => false;
+    public static string DeviceName => null;
+    public static void Next() { }
     public static void Ensure() { }
     public static void PlayShot() { }
 }

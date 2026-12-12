@@ -16,13 +16,14 @@ public class PlayerCountMenu : MonoBehaviour
 
     int count; // 0ならまだ選んでいない
     HandAimReceiver receiver; // 1Pの受信役。人数を伝えるのにも使う
-    float nextRequest;
     HandAimReceiver menuReceiver; // 選ぶまでの間、1Pの手を受け取る
-    int shotChoice;               // 撃って選んだ人数。次のUpdateで反映する
+    readonly ShotMenu menu = new ShotMenu();
 
     // ボタンの位置(画面の左下を0,0、右上を1,1とする)
     static readonly Rect OneButton = new Rect(0.2f, 0.3f, 0.27f, 0.22f);
     static readonly Rect TwoButton = new Rect(0.53f, 0.3f, 0.27f, 0.22f);
+    static readonly Rect ConfigButton = new Rect(0.2f, 0.1f, 0.27f, 0.13f);
+    static readonly Rect TitleButton = new Rect(0.53f, 0.1f, 0.27f, 0.13f);
 
     void Awake()
     {
@@ -30,11 +31,10 @@ public class PlayerCountMenu : MonoBehaviour
         menuReceiver.Fired += OnFired;
     }
 
-    // 受信の途中で受信役を止めないように、ここでは覚えるだけにする
     void OnFired(Vector2 point)
     {
-        if (OneButton.Contains(point)) shotChoice = 1;
-        else if (TwoButton.Contains(point)) shotChoice = 2;
+        if (ConfigMenu.IsOpen) ConfigMenu.Fire(point);
+        else menu.Fire(point);
     }
 
     void Choose(int chosen)
@@ -54,12 +54,13 @@ public class PlayerCountMenu : MonoBehaviour
 
     void Update()
     {
-        if (count == 0 && shotChoice != 0) Choose(shotChoice);
-        // 認識の人数が違う間は、伝え続ける(後から起動しても合うように)
-        if (count == 0 || receiver.Players == 0 || receiver.Players == count) return;
-        if (Time.unscaledTime < nextRequest) return;
-        nextRequest = Time.unscaledTime + 2f;
-        receiver.RequestPlayers(count);
+        if (count != 0)
+        {
+            receiver.KeepPlayers(count);
+            return;
+        }
+        menuReceiver.KeepPlayers(1); // 選ぶ画面は、1人で画面全体を狙う
+        menu.Run();
     }
 
     void DrawDividers()
@@ -74,6 +75,7 @@ public class PlayerCountMenu : MonoBehaviour
 
     void OnGUI()
     {
+        if (ConfigMenu.IsOpen) return;
         if (count != 0)
         {
             DrawDividers();
@@ -89,18 +91,11 @@ public class PlayerCountMenu : MonoBehaviour
         title.normal.textColor = Color.white;
         GUI.Label(new Rect(0, unit * 2f, Screen.width, unit * 1.5f), "何人で遊ぶ？", title);
 
-        var button = new GUIStyle(GUI.skin.button) { fontSize = Mathf.RoundToInt(unit * 0.6f) };
-        if (GUI.Button(OnScreen(OneButton), "1人", button)) Choose(1);
-        if (GUI.Button(OnScreen(TwoButton), "2人", button)) Choose(2);
-
-        if (count != 0 || !menuReceiver.HasHand) return;
-        var aim = new Vector2(menuReceiver.Aim.x * Screen.width, (1f - menuReceiver.Aim.y) * Screen.height);
-        float size = unit * 0.5f;
-        GUI.color = Color.green;
-        GUI.DrawTexture(new Rect(aim.x - size, aim.y - 2f, size * 2f, 4f), Texture2D.whiteTexture);
-        GUI.DrawTexture(new Rect(aim.x - 2f, aim.y - size, 4f, size * 2f), Texture2D.whiteTexture);
+        menu.Begin(ShotMenu.Aim());
+        menu.Button(OneButton, "1人", () => Choose(1), 0.06f);
+        menu.Button(TwoButton, "2人", () => Choose(2), 0.06f);
+        menu.Button(ConfigButton, "設定", ConfigMenu.Open);
+        menu.Button(TitleButton, "タイトルへ", () => GameScenes.Load(GameScenes.Title));
+        menu.DrawAim();
     }
-
-    static Rect OnScreen(Rect r) => new Rect(r.x * Screen.width, (1f - r.yMax) * Screen.height,
-        r.width * Screen.width, r.height * Screen.height);
 }

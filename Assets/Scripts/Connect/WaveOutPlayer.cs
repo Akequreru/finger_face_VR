@@ -1,11 +1,13 @@
 #if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Threading;
 
 /// <summary>
 /// 指定した出力先(ヘッドホンなど)に音を鳴らす。Unityの音は出力先を1つしか選べないので、Windowsの機能(winmm)を直接使う。
-/// 使い終わったら必ずDisposeする。
+/// 鳴らす処理は数ミリ秒かかるので、ゲームが止まらないように別スレッドで行う。使い終わったら必ずDisposeする。
 /// </summary>
 public sealed class WaveOutPlayer : IDisposable
 {
@@ -16,6 +18,9 @@ public sealed class WaveOutPlayer : IDisposable
     readonly IntPtr[] buffers = new IntPtr[Voices];
     readonly int capacity; // 1つの音の最大の長さ(shortの数)
     int next;
+    readonly BlockingCollection<short[]> queue = new BlockingCollection<short[]>();
+    Thread worker;
+    volatile bool failed;
 
     /// <summary>今つながっている出力先の名前。Windowsの制限で、31文字より後ろは切れる。</summary>
     public static List<string> DeviceNames()
@@ -52,10 +57,23 @@ public sealed class WaveOutPlayer : IDisposable
             Marshal.StructureToPtr(new WaveHeader(), headers[i], false);
             buffers[i] = Marshal.AllocHGlobal(maxSamples * sizeof(short));
         }
+        worker = new Thread(Work) { IsBackground = true, Name = "WaveOutPlayer" };
+        worker.Start();
     }
 
-    /// <summary>左右交互に並んだ音を鳴らす。鳴らせなければfalse。</summary>
-    public bool Play(short[] samples)
+    /// <summary>鳴らせなくなったか(抜かれたときなど)。開き直しが必要。</summary>
+    public bool Failed => failed;
+
+    /// <summary>左右交互に並んだ音を鳴らす。渡した配列は、後から書き換えないこと。</summary>
+    public void Play(short[] samples) => queue.Add(samples);
+
+    void Work()
+    {
+        foreach (var samples in queue.GetConsumingEnumerable())
+            if (!Write(samples)) failed = true;
+    }
+
+    bool Write(short[] samples)
     {
         int count = Math.Min(samples.Length, capacity);
         int i = next;
@@ -79,6 +97,8 @@ public sealed class WaveOutPlayer : IDisposable
 
     public void Dispose()
     {
+        queue.CompleteAdding();
+        worker?.Join(); // 鳴らしている途中のメモリを解放しないように待つ
         for (int i = 0; i < Voices; i++)
         {
             if (handles[i] != IntPtr.Zero)

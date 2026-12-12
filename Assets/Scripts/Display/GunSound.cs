@@ -18,7 +18,8 @@ public static class GunSound
         source.dopplerLevel = 0f;
         Set3D(source, false);
         source.clip = Resources.Load<AudioClip>("Sounds/" + name);
-        if (source.clip == null) Debug.LogWarning($"音が見つかりません: Resources/Sounds/{name}");
+        if (source.clip != null) source.clip.LoadAudioData(); // 最初の1発で読み込んで引っかからないように
+        else Debug.LogWarning($"音が見つかりません: Resources/Sounds/{name}");
         return source;
     }
 
