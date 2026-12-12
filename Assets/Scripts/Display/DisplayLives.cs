@@ -31,7 +31,7 @@ public class DisplayLives : MonoBehaviour
     /// <summary>撃たれた。場に出ていない間は何も起きない。</summary>
     public void Hit()
     {
-        if (!character.IsAlive || IsEliminated) return;
+        if (!character.IsAlive || IsEliminated || MatchJudge.IsOver) return;
         Lives--;
         hitTime = Time.time;
         if (IsEliminated) spawn.ShowEliminated();

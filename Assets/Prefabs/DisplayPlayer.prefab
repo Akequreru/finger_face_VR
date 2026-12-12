@@ -304,7 +304,7 @@ MonoBehaviour:
   maxDistance: 100
   recoilDistance: 0.12
   recoilRecoverSeconds: 0.12
-  walkSpeed: 2.5
+  walkSpeed: 3
   coverStandoff: 1
   bodyRadius: 0.45
   crouchHeight: 0.5
@@ -327,10 +327,12 @@ MonoBehaviour:
   pickRadius: 0.15
   respawnWait: 3
   selectLimit: 5
-  markerSize: 1.2
+  markerSize: 5
   viewMargin: 2
   markerColor: {r: 0.2, g: 0.6, b: 1, a: 1}
   selectedColor: {r: 1, g: 0.85, b: 0.1, a: 1}
+  takenColor: {r: 0.9, g: 0.15, b: 0.15, a: 1}
+  takenRadius: 1.5
 --- !u!114 &8280083066803547717
 MonoBehaviour:
   m_ObjectHideFlags: 0
