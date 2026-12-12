@@ -1,0 +1,222 @@
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+/// <summary>
+/// モニター側キャラのPrefabと、それを試すシーンを作る。メニュー: Tools/Display Player/Create Prefab And Test Scene
+/// 実行するとPrefabとシーンは作り直される。
+/// </summary>
+public static class DisplayPlayerSceneBuilder
+{
+    const string PrefabPath = "Assets/Prefabs/DisplayPlayer.prefab";
+    const string BulletPath = "Assets/Prefabs/Bullet.prefab";
+    const string MuzzleFlashPath = "Assets/Prefabs/MuzzleFlash.prefab";
+    const string ImpactPath = "Assets/Prefabs/Impact.prefab";
+    const string ScenePath = "Assets/Scenes/Test/DisplayPlayerTest.unity";
+    const string MaterialFolder = "Assets/Materials/Display";
+
+    [MenuItem("Tools/Display Player/Create Prefab And Test Scene")]
+    public static void Create()
+    {
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+
+        System.IO.Directory.CreateDirectory("Assets/Prefabs");
+        System.IO.Directory.CreateDirectory(MaterialFolder);
+        System.IO.Directory.CreateDirectory("Assets/Scenes/Test");
+        AssetDatabase.Refresh();
+
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+        Object.DestroyImmediate(Camera.main.gameObject); // キャラの目のカメラを使う
+
+        var player = BuildPlayer();
+        PrefabUtility.SaveAsPrefabAssetAndConnect(player, PrefabPath, InteractionMode.AutomatedAction);
+        player.transform.position = new Vector3(0, 0, -8);
+        // 音を聞く役は全体で1つなので、Prefabではなくシーン側で付ける
+        player.GetComponentInChildren<Camera>().gameObject.AddComponent<AudioListener>();
+
+        BuildStage();
+
+        EditorSceneManager.SaveScene(scene, ScenePath);
+        AssetDatabase.SaveAssets();
+        Debug.Log($"Created {PrefabPath} and {ScenePath}");
+    }
+
+    static GameObject BuildPlayer()
+    {
+        var bodyMaterial = MakeMaterial("Body", new Color(0.2f, 0.45f, 0.9f));
+        var gunMaterial = MakeMaterial("Gun", new Color(0.12f, 0.12f, 0.14f));
+        var glowMaterial = MakeMaterial("Glow", new Color(1f, 0.8f, 0.2f), "Universal Render Pipeline/Unlit");
+        var muzzleFlash = BuildFlash(MuzzleFlashPath, 0.16f, 0.06f, glowMaterial);
+        var impact = BuildFlash(ImpactPath, 0.35f, 0.15f, glowMaterial);
+        var bullet = BuildBullet(glowMaterial, impact);
+
+        var root = new GameObject("DisplayPlayer");
+        var hitbox = root.AddComponent<CapsuleCollider>(); // 後でVR側の攻撃が当たる判定
+        hitbox.center = new Vector3(0, 0.9f, 0);
+        hitbox.height = 1.8f;
+        hitbox.radius = 0.35f;
+
+        Part(PrimitiveType.Capsule, "Body", root.transform, new Vector3(0, 0.7f, 0), new Vector3(0.6f, 0.7f, 0.4f), bodyMaterial);
+        Part(PrimitiveType.Sphere, "Head", root.transform, new Vector3(0, 1.6f, 0), Vector3.one * 0.4f, bodyMaterial);
+
+        var eye = new GameObject("EyeCamera") { tag = "MainCamera" };
+        eye.transform.SetParent(root.transform, false);
+        eye.transform.localPosition = new Vector3(0, 1.65f, 0.25f);
+        var camera = eye.AddComponent<Camera>();
+        camera.nearClipPlane = 0.05f;
+        camera.fieldOfView = 60f;
+        camera.stereoTargetEye = StereoTargetEyeMask.None; // VRには映さない
+
+        // 銃は画面の右下に見える位置
+        var gun = new GameObject("Gun").transform;
+        gun.SetParent(root.transform, false);
+        gun.localPosition = new Vector3(0.25f, 1.42f, 0.55f);
+        Part(PrimitiveType.Cube, "Barrel", gun, new Vector3(0, 0, 0.12f), new Vector3(0.07f, 0.09f, 0.4f), gunMaterial);
+        Part(PrimitiveType.Cube, "Grip", gun, new Vector3(0, -0.1f, -0.02f), new Vector3(0.06f, 0.14f, 0.08f), gunMaterial);
+        var muzzle = new GameObject("Muzzle").transform;
+        muzzle.SetParent(gun, false);
+        muzzle.localPosition = new Vector3(0, 0, 0.33f);
+
+        var receiver = root.AddComponent<HandAimReceiver>();
+        root.AddComponent<HandAimDebugView>(); // 照準の表示と、Cキーのキャリブレーション
+        var character = root.AddComponent<DisplayCharacter>();
+        Assign(character, ("eyeCamera", camera), ("gun", gun), ("muzzle", muzzle),
+            ("bulletPrefab", bullet), ("muzzleFlashPrefab", muzzleFlash));
+        var spawn = root.AddComponent<DisplaySpawn>();
+        Assign(spawn, ("markerMaterial", glowMaterial));
+        root.AddComponent<DisplayLives>();
+        var input = root.AddComponent<DisplayHandInput>();
+        Assign(input, ("receiver", receiver), ("character", character), ("spawn", spawn));
+        return root;
+    }
+
+    static Bullet BuildBullet(Material material, Flash impact)
+    {
+        var root = new GameObject("Bullet");
+        Part(PrimitiveType.Sphere, "Shape", root.transform, Vector3.zero, new Vector3(0.08f, 0.08f, 0.2f), material);
+        var trail = root.AddComponent<TrailRenderer>(); // 飛ぶ向きが分かる短い尾
+        trail.time = 0.03f;
+        trail.startWidth = 0.05f;
+        trail.endWidth = 0f;
+        trail.sharedMaterial = material;
+        Assign(root.AddComponent<Bullet>(), ("impactPrefab", impact));
+        return SaveAsPrefab(root, BulletPath).GetComponent<Bullet>();
+    }
+
+    static Flash BuildFlash(string path, float size, float seconds, Material material)
+    {
+        var root = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        root.name = System.IO.Path.GetFileNameWithoutExtension(path);
+        Object.DestroyImmediate(root.GetComponent<Collider>());
+        root.transform.localScale = Vector3.one * size;
+        root.GetComponent<Renderer>().sharedMaterial = material;
+        var so = new SerializedObject(root.AddComponent<Flash>());
+        so.FindProperty("seconds").floatValue = seconds;
+        so.ApplyModifiedPropertiesWithoutUndo();
+        return SaveAsPrefab(root, path).GetComponent<Flash>();
+    }
+
+    static GameObject SaveAsPrefab(GameObject temporary, string path)
+    {
+        var prefab = PrefabUtility.SaveAsPrefabAsset(temporary, path);
+        Object.DestroyImmediate(temporary);
+        return prefab;
+    }
+
+    static void BuildStage()
+    {
+        var floorMaterial = MakeMaterial("Floor", new Color(0.55f, 0.57f, 0.6f));
+        var targetMaterial = MakeMaterial("Target", new Color(0.85f, 0.2f, 0.2f));
+
+        var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        floor.name = "Floor";
+        floor.transform.localScale = new Vector3(3, 1, 3);
+        floor.GetComponent<Renderer>().sharedMaterial = floorMaterial;
+
+        BuildCovers();
+
+        // 近い・遠い・高い・物陰から少し出ている的
+        var positions = new[]
+        {
+            new Vector3(-1.5f, 1.2f, -1), new Vector3(1.8f, 2.2f, 0), new Vector3(-4, 2f, 3),
+            new Vector3(0, 1.4f, 4), new Vector3(4.6f, 1f, 4), new Vector3(0, 3.2f, 7),
+        };
+        for (int i = 0; i < positions.Length; i++)
+        {
+            Box($"Target_{i}", positions[i], Vector3.one * 0.8f, targetMaterial).AddComponent<ShotTarget>();
+        }
+    }
+
+    /// <summary>
+    /// 扇の中心(VRの位置)を置き、その周りに弧を描いて3列の遮蔽物を並べる。
+    /// 高さは、後ろから銃で上を越えて撃てる程度。
+    /// </summary>
+    public static void BuildCovers()
+    {
+        var material = MakeMaterial("Cover", new Color(0.45f, 0.35f, 0.25f));
+        var center = new Vector3(0f, 0f, 7.5f);
+        new GameObject("FieldCenter").AddComponent<FieldCenter>().transform.position = center;
+
+        // 中心からの距離と、置く角度(0が手の側の正面)。奥の列(中心から遠い列)が出撃位置になる
+        var rows = new[]
+        {
+            (radius: 12f, angles: new[] { -60f, -30f, 0f, 30f, 60f }),
+            (radius: 8f, angles: new[] { -45f, 0f, 45f }),
+            (radius: 4.5f, angles: new[] { -35f, 35f }),
+        };
+        for (int row = 0; row < rows.Length; row++)
+        {
+            for (int i = 0; i < rows[row].angles.Length; i++)
+            {
+                var rotation = Quaternion.Euler(0f, -rows[row].angles[i], 0f);
+                var position = center + rotation * Vector3.back * rows[row].radius + Vector3.up * 0.6f;
+                var cover = Box($"Cover_{row}_{i}", position, new Vector3(1.8f, 1.2f, 0.6f), material);
+                cover.transform.rotation = rotation; // 面を中心に向ける
+                cover.AddComponent<Cover>();
+            }
+        }
+    }
+
+    static GameObject Box(string name, Vector3 position, Vector3 scale, Material material)
+    {
+        var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        box.name = name;
+        box.transform.position = position;
+        box.transform.localScale = scale;
+        box.GetComponent<Renderer>().sharedMaterial = material;
+        return box;
+    }
+
+    /// <summary>見た目だけの部品。当たり判定は付けない(自分の弾が当たらないように)。</summary>
+    static void Part(PrimitiveType type, string name, Transform parent, Vector3 position, Vector3 scale, Material material)
+    {
+        var part = GameObject.CreatePrimitive(type);
+        part.name = name;
+        Object.DestroyImmediate(part.GetComponent<Collider>());
+        part.transform.SetParent(parent, false);
+        part.transform.localPosition = position;
+        part.transform.localScale = scale;
+        part.GetComponent<Renderer>().sharedMaterial = material;
+    }
+
+    static Material MakeMaterial(string name, Color color, string shader = "Universal Render Pipeline/Lit")
+    {
+        var path = $"{MaterialFolder}/{name}.mat";
+        var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (material == null)
+        {
+            material = new Material(Shader.Find(shader));
+            AssetDatabase.CreateAsset(material, path);
+        }
+        material.color = color;
+        EditorUtility.SetDirty(material);
+        return material;
+    }
+
+    static void Assign(Object component, params (string name, Object value)[] fields)
+    {
+        var so = new SerializedObject(component);
+        foreach (var (name, value) in fields) so.FindProperty(name).objectReferenceValue = value;
+        so.ApplyModifiedPropertiesWithoutUndo();
+    }
+}
