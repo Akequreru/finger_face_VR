@@ -72,7 +72,9 @@ public class DisplayCharacter : MonoBehaviour
     [Tooltip("左右に遮蔽物がないときに、一度の指示で動く距離(m)。ガンファイトのみ")]
     [SerializeField] float sideStep = 3f;
 
+    bool reloadPose; // 銃をリロードの形にしている
     Vector3 gunRest;
+    AudioSource fireSound;
     float recoil; // 1=反動の直後、0=元の位置
     readonly Queue<Vector3> path = new Queue<Vector3>();
 
@@ -93,6 +95,7 @@ public class DisplayCharacter : MonoBehaviour
     void Awake()
     {
         gunRest = gun.localPosition;
+        fireSound = GunSound.AddSource(gameObject, "gun_fire");
         foreach (Transform child in transform) parts.Add((child, child.localPosition, child.localScale));
         hitbox = GetComponent<CapsuleCollider>();
         if (hitbox != null) (hitboxCenter, hitboxHeight) = (hitbox.center, hitbox.height);
@@ -168,6 +171,7 @@ public class DisplayCharacter : MonoBehaviour
         bullet.Launch(direction, transform);
         Instantiate(muzzleFlashPrefab, muzzle.position, Quaternion.identity);
         recoil = 1f;
+        fireSound.PlayOneShot(fireSound.clip); // 連射しても前の音を切らない
         Shot?.Invoke(bullet);
     }
 
@@ -447,6 +451,43 @@ public class DisplayCharacter : MonoBehaviour
         eye.localPosition = turn * eye.localPosition;
         eye.localRotation = turn;
     }
+
+    // リロード音の山に合わせた時点(秒)
+    const float ReleaseAt = 0.21f;  // 弾倉を外す
+    const float InsertAt = 1.38f;   // 弾倉を入れる
+    const float ChamberAt = 3.03f;  // 最後のカシャ。ここで前を向く
+
+    // 仮のリロードモーション。銃口を上げて傾け、音に合わせて外す・入れる動きをする。
+    // 最後は構えたまま溜めてから、パッと前に向ける。
+    // 狙う向き(AimAt)より後に上書きしたいので、LateUpdateで行う
+    void LateUpdate()
+    {
+        bool reloading = IsAlive && IsDuel && duelist.IsReloading;
+        if (!reloading && !reloadPose) return;
+        reloadPose = reloading;
+
+        float weight = 0f, release = 0f, insert = 0f, chamber = 0f;
+        if (reloading)
+        {
+            float elapsed = duelist.ReloadElapsed;
+            float raise = Mathf.SmoothStep(0f, 1f, elapsed / 0.18f);
+            float back = Mathf.Clamp01((elapsed - (ChamberAt - 0.3f)) / 0.3f); // 前に戻す進み具合
+            weight = raise * (1f - back * back * back * back);  // 起こりはゆっくりで、最後に一気に戻る
+            release = Knock(elapsed, ReleaseAt);
+            insert = Knock(elapsed, InsertAt);
+            chamber = Knock(elapsed, ChamberAt);
+        }
+        var turn = Quaternion.Euler(0f, pan, 0f);
+        var pose = Vector3.Lerp(Vector3.zero, new Vector3(-40f, -15f, 35f), weight)
+            + new Vector3(12f, 0f, 10f) * release + new Vector3(-10f, 0f, -6f) * insert + new Vector3(-6f, 0f, 0f) * chamber;
+        gun.localRotation = turn * Quaternion.Euler(pose);
+        gun.localPosition += turn * (Vector3.down * (0.05f * weight + 0.035f * release)
+            + Vector3.up * (0.045f * insert) + Vector3.back * (0.05f * chamber));
+    }
+
+    /// <summary>atの瞬間に一度だけ突く動きの強さ(0〜1)。直前に素早く立ち上がって、少しかけて戻る。</summary>
+    static float Knock(float time, float at) =>
+        time < at ? Mathf.Clamp01(1f - (at - time) / 0.05f) : Mathf.SmoothStep(1f, 0f, (time - at) / 0.16f);
 
     /// <summary>目・銃・体と当たり判定を、まとめて低くする。</summary>
     void Crouch()

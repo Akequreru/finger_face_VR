@@ -16,8 +16,9 @@ public class Duelist : MonoBehaviour
     [SerializeField] float headRadius = 0.22f;
 
     [SerializeField] int maxAmmo = 6;
-    [Tooltip("撃ち切ってから満タンに戻るまでの秒数")]
-    [SerializeField] float reloadSeconds = 3f;
+    // 撃ち切ってから満タンに戻るまでの秒数。
+    // リロード音(最後のカシャが3.03秒)と銃の動きに合わせた長さなので、変えるときは両方直す
+    const float reloadSeconds = 3.1f;
 
     public int MaxAmmo => maxAmmo;
     public int Ammo { get; private set; }
@@ -25,16 +26,20 @@ public class Duelist : MonoBehaviour
     /// <summary>リロードが終わるまでの秒数。</summary>
     public float ReloadRemaining => Mathf.Max(0f, reloadEnd - Time.time);
     float reloadEnd;
+    /// <summary>リロードを始めてからの秒数。</summary>
+    public float ReloadElapsed => reloadSeconds - ReloadRemaining;
 
     public int MaxHp => maxHp;
     public int Hp { get; private set; }
 
     Transform head, body;
+    AudioSource reloadSound;
 
     void Awake()
     {
         head = transform.Find("Head");
         body = transform.Find("Body");
+        reloadSound = GunSound.AddSource(gameObject, "gun_reload");
         Restore();
     }
 
@@ -42,6 +47,7 @@ public class Duelist : MonoBehaviour
     {
         Hp = maxHp;
         Ammo = maxAmmo;
+        reloadSound.Stop(); // やり直したときに、前の試合の音を残さない
     }
 
     /// <summary>1発使う。リロード中はfalse。撃ち切ったら自動でリロードが始まる。</summary>
@@ -49,7 +55,11 @@ public class Duelist : MonoBehaviour
     {
         if (IsReloading) return false;
         Ammo--;
-        if (IsReloading) reloadEnd = Time.time + reloadSeconds;
+        if (IsReloading)
+        {
+            reloadEnd = Time.time + reloadSeconds;
+            reloadSound.Play();
+        }
         return true;
     }
 
