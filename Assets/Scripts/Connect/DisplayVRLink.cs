@@ -4,6 +4,7 @@ using UnityEngine;
 /// 手の側のキャラと、VR側の仕組み(VRTarget)をつなぐ。仮の接続で、通信対戦では差し替える。
 /// ・VRに撃たれる・見られると、残機が減る
 /// ・撃つと「動いた」扱いになる
+/// ・銃声は、だるまには撃った人の位置から、手の側には一定の音量で聞こえる(HandSpeakerを参照)
 /// ・場に出ていない間は、VRから狙えない
 /// ・遮蔽物の裏に隠れている間は、VRの画面に体が映らず、狙うことも見つけることもできない(手の側どうしは見える)
 /// </summary>
@@ -25,16 +26,22 @@ public class DisplayVRLink : MonoBehaviour
         target.onHit.AddListener(lives.Hit);
         target.onSpotted.AddListener(lives.Hit);
         character.Shot += OnShot;
+        HandSpeaker.Ensure();
         body = GetComponentsInChildren<Renderer>(true);
         layers = System.Array.ConvertAll(body, r => r.gameObject.layer);
     }
 
     void OnDestroy() => character.Shot -= OnShot;
 
-    void OnShot(Bullet bullet) => target.ReportAction();
+    void OnShot(Bullet bullet)
+    {
+        target.ReportAction();
+        HandSpeaker.PlayShot();
+    }
 
     void Update()
     {
+        character.SetSound3D(HandSpeaker.IsSplit);
         if (concealed != character.IsConcealed) SetConcealed(!concealed);
         // 有効にし直すと速さの記録も消えるので、出撃の瞬間移動は「動いた」にならない
         target.enabled = character.IsAlive && !concealed;

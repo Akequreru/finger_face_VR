@@ -60,7 +60,7 @@ public class DisplayCharacter : MonoBehaviour
         if (!IsAlive || !IsDuel) return;
         float into = (Mathf.Abs(aimX - 0.5f) - (0.5f - panEdge)) / panEdge; // 端の範囲にどれだけ入ったか
         if (into <= 0f) return;
-        float step = Mathf.Sign(aimX - 0.5f) * Mathf.Clamp01(into) * panSpeed * Time.deltaTime;
+        float step = Mathf.Sign(aimX - 0.5f) * Mathf.Clamp01(into) * panSpeed * Config.PanSpeed.Rate * Time.deltaTime;
         pan = Mathf.Repeat(pan + step, 360f); // 何周でも回れる
     }
 
@@ -107,6 +107,9 @@ public class DisplayCharacter : MonoBehaviour
         var field = FindAnyObjectByType<FieldCenter>();
         if (field != null) center = field.transform.position;
     }
+
+    /// <summary>銃声を、このキャラの位置から聞こえる音にする。falseなら、どこにいても同じ大きさ。</summary>
+    public void SetSound3D(bool on) => GunSound.Set3D(fireSound, on);
 
     /// <summary>場から消えて、一人称の画面も止める。</summary>
     public void Despawn()
@@ -194,7 +197,7 @@ public class DisplayCharacter : MonoBehaviour
                 (best, bestDistance) = (seen, offset.magnitude);
             }
         }
-        return Vector2.Lerp(aim, best, assistStrength);
+        return Vector2.Lerp(aim, best, assistStrength * Config.AimAssist.Rate);
     }
 
     /// <summary>目からその点まで、遮蔽物などに遮られていないか。</summary>

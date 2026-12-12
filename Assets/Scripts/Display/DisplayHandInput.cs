@@ -12,11 +12,21 @@ public class DisplayHandInput : MonoBehaviour
 
     void OnFired(Vector2 point)
     {
+        if (ConfigMenu.IsOpen)
+        {
+            if (ShotMenu.CanOperate(screen)) ConfigMenu.Fire(point);
+            return;
+        }
+        if (ShotMenu.CanOperate(screen) && ConfigMenu.FireAtButton(OnWholeScreen(point))) return; // 弾は撃たない
+        if (MatchJudge.IsOver && ShotMenu.CanOperate(screen)) MatchJudge.Fire(point); // 結果の画面のボタン
         if (MatchJudge.IsOver || receiver.IsCommandMode || receiver.IsHideMode) return;
         // 出る場所を選んでいる間は、撃つ操作が「ここに出る」になる
         if (spawn.IsSelecting) spawn.Select(point);
         else character.Shoot(point);
     }
+
+    // ダルマの結果の画面では、2人プレイでも1Pが画面全体を狙う
+    Vector2 OnWholeScreen(Vector2 point) => MatchJudge.IsShowingResult ? point : ShotMenu.ToScreen(screen, point);
 
     HandMove lastMove;
     PlayerScreen screen;
@@ -25,6 +35,10 @@ public class DisplayHandInput : MonoBehaviour
 
     void Update()
     {
+        if (ShotMenu.CanOperate(screen))
+            ConfigMenu.ButtonAim = receiver.HasHand && !receiver.IsCommandMode && !receiver.IsHideMode
+                ? OnWholeScreen(receiver.Aim) : (Vector2?)null;
+        if (ConfigMenu.IsOpen) return;
         if (spawn.IsSelecting)
         {
             lastMove = HandMove.Stop;

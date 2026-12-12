@@ -2,35 +2,48 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// 動作確認用。照準を画面に描く。
+/// 照準と、キャリブレーションの画面を描く。
+/// 自分の画面の右上の「照準合わせ」を、クリックするか2秒狙い続けると、その人だけキャリブレーションを始める。
 /// Cキーでキャリブレーションを始める(Escで中止)。2人プレイでは、1キーで1Pだけ、2キーで2Pだけ。
 /// Rキーで手の動きの記録を開始・保存。記録中にスペースキーで印を付ける。
 /// </summary>
 [RequireComponent(typeof(HandAimReceiver))]
 public class HandAimDebugView : MonoBehaviour
 {
-    [Tooltip("照準の大きさ(横線の長さ。画面の高さを1とした比率)")]
-    [SerializeField] float reticleSize = 0.25f;
-    [Tooltip("照準の線の太さ(ピクセル)")]
-    [SerializeField] float reticleWidth = 2f;
-    [Tooltip("照準の色。A(アルファ)を下げるほど透ける")]
-    [SerializeField] Color reticleColor = new Color(0f, 1f, 0f, 0.7f);
+    // 照準の見た目。メニューや結果の画面でも同じものを使う
+    const float ReticleSize = 0.25f; // 横線の長さ(画面の高さを1とした比率)
+    const float ReticleWidth = 2f;   // 線の太さ(ピクセル)
+    static readonly Color ReticleColor = new Color(0f, 1f, 0f, 0.7f); // Aを下げるほど透ける
 
     HandAimReceiver receiver;
     PlayerScreen screen;
     Rect area; // この人の画面の範囲
-    int shots;
+
+    const float ButtonHoldSeconds = 2f; // 撃ち合いの途中で誤って始まらないように長めにする
+    float buttonHeld;                   // 「照準合わせ」を狙い続けている秒数
+
+    // hand_aim.pyのCALIB_SETTLE_SECとCALIB_HOLD_SECに合わせる(輪の動きに使うだけ)
+    const float SettleSeconds = 1f, HoldSeconds = 1f;
+    (int step, bool recording, bool hasHand) phase; // キャリブレーションの今の段階
+    float phaseStart;
 
     void Awake()
     {
         receiver = GetComponent<HandAimReceiver>();
         screen = GetComponent<PlayerScreen>();
     }
-    void OnEnable() => receiver.Fired += OnFired;
-    void OnDisable() => receiver.Fired -= OnFired;
 
     void Update()
     {
+        var now = (receiver.CalibrationStep, receiver.CalibrationRecording, receiver.HasHand);
+        if (now != phase) (phase, phaseStart) = (now, Time.unscaledTime);
+        if (ConfigMenu.IsOpen)
+        {
+            buttonHeld = 0f;
+            return;
+        }
+        HoldButton();
+
         var keyboard = Keyboard.current;
         if (keyboard == null) return;
         var own = screen != null && screen.Index == 1 ? keyboard.digit2Key : keyboard.digit1Key;
@@ -40,14 +53,31 @@ public class HandAimDebugView : MonoBehaviour
         if (keyboard.spaceKey.wasPressedThisFrame) receiver.AddMark();
     }
 
-    void OnFired(Vector2 point)
+    /// <summary>右上のボタンの位置(自分の画面の中のピクセル)。</summary>
+    static Rect ButtonArea(Rect area)
     {
-        shots++;
-        Debug.Log($"Fire at {point}");
+        float h = area.height;
+        return new Rect(area.width - h * 0.21f, h * 0.01f, h * 0.2f, h * 0.06f);
+    }
+
+    // キーやマウスに手が届かなくても始められるように、狙い続けるだけでも始める
+    void HoldButton()
+    {
+        var view = PlayerScreen.AreaOf(screen);
+        var button = ButtonArea(view);
+        // 照準がずれていても届くように、画面の外側も当たりにする
+        bool aimed = receiver.HasHand && !receiver.IsCalibrating && !receiver.IsCommandMode && !receiver.IsHideMode
+            && receiver.Aim.x * view.width >= button.x && (1f - receiver.Aim.y) * view.height <= button.yMax;
+        buttonHeld = aimed ? buttonHeld + Time.unscaledDeltaTime : 0f;
+        if (buttonHeld < ButtonHoldSeconds) return;
+        buttonHeld = 0f;
+        receiver.StartCalibration();
     }
 
     void OnGUI()
     {
+        if (ConfigMenu.IsOpen) return;
+        GUI.depth = receiver.IsCalibrating ? -8 : 0; // キャリブレーション中は、体力などの表示より手前
         area = PlayerScreen.AreaOf(screen);
         GUI.BeginGroup(area);
         Draw();
@@ -56,39 +86,91 @@ public class HandAimDebugView : MonoBehaviour
 
     void Draw()
     {
-        GUI.Label(new Rect(10, 10, 400, 20), $"hand: {receiver.HasHand}  shots: {shots}  [C] calibrate  [R] record");
         if (receiver.IsRecording)
         {
             var previous = GUI.color;
             GUI.color = Color.red;
-            GUI.Label(new Rect(10, 50, 400, 20), $"● REC  marks: {receiver.Marks}  [Space] mark  [R] save");
+            GUI.Label(new Rect(10, area.height * 0.07f + 40, 400, 20), $"● REC  marks: {receiver.Marks}  [Space] mark  [R] save");
             GUI.color = previous;
         }
 
         if (receiver.IsCalibrating)
         {
-            // 灰色の間に丸を狙い、黄色になったらそのまま止める
-            var color = receiver.CalibrationRecording ? Color.yellow : Color.gray;
-            DrawSquare(receiver.CalibrationTarget, 30f, 30f, color);
-            DrawSquare(receiver.CalibrationTarget, 6f, 6f, Color.black);
-            GUI.Label(new Rect(10, 30, 500, 20),
-                $"Aim at the square and hold ({receiver.CalibrationStep}/5)  [Esc] cancel"
-                + (receiver.HasHand ? "" : "  NO HAND"));
+            DrawCalibration();
             return;
         }
 
-        if (receiver.HasHand && !receiver.IsCommandMode && !receiver.IsHideMode) DrawReticle(receiver.Aim);
+        DrawButton();
+        // ダルマの結果の画面では、MatchJudgeが画面全体に照準を描く
+        if (receiver.HasHand && !receiver.IsCommandMode && !receiver.IsHideMode && !MatchJudge.IsShowingResult)
+            DrawReticle(area.size, receiver.Aim);
     }
 
-    /// <summary>中心を空けた＋に四角を重ね、真ん中に点を打つ。薄い黒のふちで、明るい背景でも見えるようにする。</summary>
-    void DrawReticle(Vector2 viewport)
+    void DrawButton()
     {
-        var center = new Vector2(viewport.x * area.width, (1f - viewport.y) * area.height);
-        float halfWidth = area.height * reticleSize / 2;    // 横線の端まで
+        var button = ButtonArea(area);
+        var style = ShotMenu.ButtonStyle(0.022f, buttonHeld > 0f);
+        int key = screen != null ? screen.Index + 1 : 1;
+        if (GUI.Button(button, $"照準合わせ[{key}]", style)) receiver.StartCalibration();
+        if (buttonHeld <= 0f) return;
+        // 狙い続けている間、下から黄色のバーが伸びる
+        float height = button.height * 0.2f;
+        Fill(new Rect(button.x, button.yMax - height, button.width * buttonHeld / ButtonHoldSeconds, height),
+            Vector2.zero, Color.yellow);
+    }
+
+    /// <summary>
+    /// 狙う丸と、今することを大きく出す。
+    /// 狙う間は、大きな輪が丸に向かって縮む。縮みきったら黄色になるので、そのまま止める。
+    /// </summary>
+    void DrawCalibration()
+    {
+        float h = area.height;
+        Fill(new Rect(0, 0, area.width, h), Vector2.zero, new Color(0f, 0f, 0f, 0.8f));
+
+        var target = new Vector2(receiver.CalibrationTarget.x * area.width, (1f - receiver.CalibrationTarget.y) * h);
+        float elapsed = Time.unscaledTime - phaseStart;
+        bool recording = receiver.CalibrationRecording && receiver.HasHand;
+        float radius = h * 0.045f;
+        var color = recording ? Color.yellow : receiver.HasHand ? Color.white : Color.red;
+
+        if (recording) // 記録が進むほど、中が黄色で埋まる
+            Disc(target, radius * Mathf.Clamp01(elapsed / HoldSeconds), new Color(1f, 0.9f, 0.1f, 0.7f));
+        else if (receiver.HasHand)
+            Ring(target, Mathf.Lerp(h * 0.22f, radius, elapsed / SettleSeconds), h * 0.004f, color);
+        Ring(target, radius, h * 0.007f, color);
+        Disc(target, h * 0.008f, Color.red);
+
+        var style = new GUIStyle(GUI.skin.label)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontSize = Mathf.RoundToInt(h * 0.045f),
+            fontStyle = FontStyle.Bold,
+        };
+        style.normal.textColor = color;
+        string text = !receiver.HasHand ? "手が見えません" : recording ? "そのまま止める！" : "丸の中心を指さす";
+        GUI.Label(new Rect(0, h * 0.2f, area.width, h * 0.07f), text, style);
+        style.normal.textColor = Color.white;
+        style.fontSize = Mathf.RoundToInt(h * 0.026f);
+        GUI.Label(new Rect(0, h * 0.74f, area.width, h * 0.05f), $"{receiver.CalibrationStep} / 5 か所目　　[Esc] やめる", style);
+    }
+
+    static void Disc(Vector2 center, float radius, Color color) =>
+        Fill(new Rect(-radius, -radius, radius * 2f, radius * 2f), center, color, round: true);
+
+    static void Ring(Vector2 center, float radius, float width, Color color) =>
+        GUI.DrawTexture(new Rect(center.x - radius, center.y - radius, radius * 2f, radius * 2f), Texture2D.whiteTexture,
+            ScaleMode.StretchToFill, true, 0f, color, width, radius);
+
+    /// <summary>中心を空けた＋に四角を重ね、真ん中に点を打つ。薄い黒のふちで、明るい背景でも見えるようにする。</summary>
+    public static void DrawReticle(Vector2 size, Vector2 viewport)
+    {
+        var center = new Vector2(viewport.x * size.x, (1f - viewport.y) * size.y);
+        float halfWidth = size.y * ReticleSize * Config.ReticleSize.Rate / 2;    // 横線の端まで
         float halfHeight = halfWidth * 0.68f;               // 縦線の端まで
         float box = halfWidth * 0.43f;                      // 四角の辺まで
         float gap = halfWidth * 0.14f;                      // 中心の空き
-        float line = reticleWidth;
+        float line = ReticleWidth;
 
         // 中心からのずれと大きさ
         var parts = new[]
@@ -101,11 +183,11 @@ public class HandAimDebugView : MonoBehaviour
         float dot = Mathf.Max(4f, line * 2.5f);
         var dotRect = new Rect(-dot / 2, -dot / 2, dot, dot);
 
-        var edge = new Color(0f, 0f, 0f, reticleColor.a * 0.5f);
+        var edge = new Color(0f, 0f, 0f, ReticleColor.a * 0.5f);
         foreach (var part in parts) Fill(Grow(part, 1f), center, edge);
         Fill(Grow(dotRect, 1f), center, edge, round: true);
-        foreach (var part in parts) Fill(part, center, reticleColor);
-        Fill(dotRect, center, reticleColor, round: true);
+        foreach (var part in parts) Fill(part, center, ReticleColor);
+        Fill(dotRect, center, ReticleColor, round: true);
     }
 
     /// <summary>水平か垂直の線を表す四角形。</summary>
@@ -119,15 +201,5 @@ public class HandAimDebugView : MonoBehaviour
         rect.position += center;
         GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, color, 0f,
             round ? rect.width / 2 : 0f);
-    }
-
-    void DrawSquare(Vector2 viewport, float width, float height, Color color)
-    {
-        var previous = GUI.color;
-        GUI.color = color;
-        float x = viewport.x * area.width;
-        float y = (1f - viewport.y) * area.height;
-        GUI.DrawTexture(new Rect(x - width / 2, y - height / 2, width, height), Texture2D.whiteTexture);
-        GUI.color = previous;
     }
 }
