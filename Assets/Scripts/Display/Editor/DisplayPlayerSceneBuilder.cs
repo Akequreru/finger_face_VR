@@ -26,7 +26,8 @@ public static class DisplayPlayerSceneBuilder
     public static void Create() => CreateScene(ScenePath);
 
     /// <summary>指定の場所にテストシーンを作る。保存の確認でやめたらfalse。</summary>
-    public static bool CreateScene(string scenePath)
+    /// <summary>buildを渡すと、人数の選択とステージの代わりに、2人分のキャラを受け取って作る。</summary>
+    public static bool CreateScene(string scenePath, System.Action<GameObject, GameObject> build = null)
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
 
@@ -42,11 +43,14 @@ public static class DisplayPlayerSceneBuilder
         PrefabUtility.SaveAsPrefabAssetAndConnect(player, PrefabPath, InteractionMode.AutomatedAction);
         player.transform.position = new Vector3(0, 0, -8);
         var second = AddSecondPlayer(player);
-        BuildPlayerCountMenu(player, second);
+        if (build == null)
+        {
+            BuildPlayerCountMenu(player, second);
+            BuildStage();
+        }
+        else build(player, second);
         // 音を聞く役は全体で1つなので、Prefabではなくシーン側で付ける
         player.GetComponentInChildren<Camera>().gameObject.AddComponent<AudioListener>();
-
-        BuildStage();
 
         EditorSceneManager.SaveScene(scene, scenePath);
         AssetDatabase.SaveAssets();
@@ -296,7 +300,7 @@ public static class DisplayPlayerSceneBuilder
         new GameObject("MatchJudge").AddComponent<MatchJudge>();
     }
 
-    static GameObject Box(string name, Vector3 position, Vector3 scale, Material material)
+    public static GameObject Box(string name, Vector3 position, Vector3 scale, Material material)
     {
         var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
         box.name = name;
@@ -318,7 +322,7 @@ public static class DisplayPlayerSceneBuilder
         part.GetComponent<Renderer>().sharedMaterial = material;
     }
 
-    static Material MakeMaterial(string name, Color color, string shader = "Universal Render Pipeline/Lit")
+    public static Material MakeMaterial(string name, Color color, string shader = "Universal Render Pipeline/Lit")
     {
         var path = $"{MaterialFolder}/{name}.mat";
         var material = AssetDatabase.LoadAssetAtPath<Material>(path);

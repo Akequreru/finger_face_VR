@@ -7,7 +7,7 @@ public static class CommandModeOverlay
     static readonly Color Idle = new Color(1f, 1f, 1f, 0.6f);
 
     /// <summary>sizeは使える範囲の大きさ。呼ぶ側がGUI.BeginGroupで範囲を決めておく。</summary>
-    public static void Draw(HandMove move, bool moving, Vector2 size)
+    public static void Draw(HandMove move, bool moving, Vector2 size, bool duel)
     {
         float unit = size.y / 10f;
         Fill(new Rect(0, 0, size.x, size.y), new Color(0f, 0.05f, 0.15f, 0.4f));
@@ -27,10 +27,13 @@ public static class CommandModeOverlay
         Arrow(center + new Vector2(spread, 0), "→", unit, move == HandMove.Right, "右", style, size.x);
 
         style.fontSize = Mathf.RoundToInt(unit * 0.35f);
+        if (duel) Arrow(center + new Vector2(0, unit * 2.2f), "↓", unit * 0.7f, move == HandMove.Back, "後ろ(手の甲)", style, size.x);
+
         style.wordWrap = true;
         style.normal.textColor = Color.white;
         GUI.Label(new Rect(0, size.y - unit * 1.8f, size.x, unit * 1.6f),
-            "手を左・前・右に倒すと、その方向へ進み続ける\nグーで止まって隠れる / 指さしで移動中も撃てる", style);
+            duel ? "手を倒すと、隣の遮蔽物まで走る / 手の甲を見せると後ろへ\nグーでしゃがむ / 走っている間は撃てない"
+                : "手を左・前・右に倒すと、その方向へ進み続ける\nグーで止まって隠れる / 指さしで移動中も撃てる", style);
     }
 
     /// <summary>矢印の文字と、その下に名前。選ばれている矢印は大きく光る。</summary>

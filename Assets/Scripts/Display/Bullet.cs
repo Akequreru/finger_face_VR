@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-/// <summary>まっすぐ飛ぶ弾。何かに当たると着弾の演出を出して消える。遮蔽物はすり抜ける。</summary>
+/// <summary>まっすぐ飛ぶ弾。何かに当たると着弾の演出を出して消える。弾を止めない遮蔽物はすり抜ける。</summary>
 public class Bullet : MonoBehaviour
 {
     [SerializeField] float speed = 40f;
@@ -45,7 +45,7 @@ public class Bullet : MonoBehaviour
         foreach (var hit in hits)
         {
             if (owner != null && hit.collider.transform.IsChildOf(owner)) continue;
-            if (hit.collider.TryGetComponent<Cover>(out _)) continue;
+            if (hit.collider.TryGetComponent<Cover>(out var cover) && !cover.BlocksBullets) continue;
             if (found && hit.distance >= nearest.distance) continue;
             nearest = hit;
             found = true;
@@ -58,8 +58,10 @@ public class Bullet : MonoBehaviour
         // 最初から重なっていた場合は着弾点が入らないので、今の位置を使う
         var point = hit.distance > 0f ? hit.point : transform.position;
         if (impactPrefab != null) Instantiate(impactPrefab, point, Quaternion.identity);
+        if (hit.collider.TryGetComponent<Cover>(out var cover)) cover.TakeHit(point);
         if (hit.collider.TryGetComponent<ShotTarget>(out var target)) target.Hit();
         if (hit.collider.TryGetComponent<VRHealth>(out var vr)) vr.Hit();
+        if (hit.collider.TryGetComponent<Duelist>(out var duelist)) duelist.Hit(transform.position, transform.forward);
         Impacted?.Invoke(hit);
         Destroy(gameObject);
     }
