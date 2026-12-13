@@ -107,9 +107,21 @@ public class MatchJudge : MonoBehaviour
         Time.timeScale = 0f;
     }
 
+    /// <summary>残り時間とだるまのHP。</summary>
+    public string Summary
+    {
+        get
+        {
+            int seconds = Mathf.CeilToInt(remaining);
+            return $"残り {seconds / 60}:{seconds % 60:00}　　VRのHP {vr.Hp} / {vr.MaxHp}";
+        }
+    }
+    /// <summary>勝敗と理由。まだ決まっていなければ空。</summary>
+    public string ResultText => IsOver ? $"{winner}\n{result}" : "";
+
     void OnGUI()
     {
-        if (ConfigMenu.IsOpen) return;
+        if (ConfigMenu.IsOpen || PhoneVR.IsDevice) return;
         var style = new GUIStyle(GUI.skin.label)
         {
             alignment = TextAnchor.MiddleCenter,
@@ -119,10 +131,8 @@ public class MatchJudge : MonoBehaviour
         style.normal.textColor = Color.white;
         if (vr != null)
         {
-            int seconds = Mathf.CeilToInt(remaining);
-            if (started && seconds <= 10) style.normal.textColor = new Color(1f, 0.35f, 0.3f); // 残りわずか
-            GUI.Label(new Rect(0, 0, Screen.width, Screen.height * 0.05f),
-                $"残り {seconds / 60}:{seconds % 60:00}　　VRのHP {vr.Hp} / {vr.MaxHp}", style);
+            if (started && Mathf.CeilToInt(remaining) <= 10) style.normal.textColor = new Color(1f, 0.35f, 0.3f); // 残りわずか
+            GUI.Label(new Rect(0, 0, Screen.width, Screen.height * 0.05f), Summary, style);
             style.normal.textColor = Color.white;
         }
 

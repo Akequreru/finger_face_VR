@@ -19,7 +19,23 @@ public class OnlineTestMenu : MonoBehaviour
     int delay;
     static readonly int[] Delays = { 0, 100, 200, 300 };
 
-    void Awake() => session = OnlineSession.Ensure();
+    LanFinder finder;
+
+    void Awake()
+    {
+        if (PhoneVR.IsDevice) // スマホは、だるまとして入るだけ
+        {
+            gameObject.AddComponent<PhoneJoinMenu>();
+            enabled = false;
+            return;
+        }
+        session = OnlineSession.Ensure();
+        finder = new LanFinder();
+    }
+
+    void Update() => finder.Poll();
+
+    void OnDestroy() => finder?.Dispose();
 
     void CloseAll()
     {
@@ -80,6 +96,8 @@ public class OnlineTestMenu : MonoBehaviour
         GUILayout.Label("■ 部屋に入る");
         GUILayout.Label("ホストのアドレス");
         address = GUILayout.TextField(address, GUILayout.Height(30));
+        foreach (var room in finder.Rooms)
+            if (GUILayout.Button($"見つかった部屋: {room.Name} ({room.Address})", GUILayout.Height(25))) address = room.Address;
         GUILayout.Label("わざと足す往復の遅れ(ミリ秒)");
         delay = GUILayout.Toolbar(delay, Delays.Select(d => d.ToString()).ToArray(), GUILayout.Height(30));
         GUILayout.BeginHorizontal();
@@ -114,7 +132,7 @@ public class OnlineTestMenu : MonoBehaviour
 
     static string Name(byte id) => id == Messages.VRPlayerId ? "VR" : $"{id + 1}P";
 
-    static string Describe(OnlineClient client) => client.State switch
+    public static string Describe(OnlineClient client) => client.State switch
     {
         OnlineClient.ClientState.Connecting => "つないでいます…",
         OnlineClient.ClientState.Joined => $"{string.Join("・", client.Ids.Select(Name))}として参加中　往復 {client.RoundTripMs} ミリ秒",

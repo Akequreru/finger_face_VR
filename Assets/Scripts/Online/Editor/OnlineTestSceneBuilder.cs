@@ -7,6 +7,7 @@ public static class OnlineTestSceneBuilder
 {
     const string ScenePath = GameScenes.OnlineTest;
     const string ExePath = "Builds/OnlineTest/OnlineTest.exe";
+    const string ApkPath = "Builds/PhoneVR/finger_face_vr.apk";
 
     [MenuItem("Tools/Online/Create Online Test Scene")]
     public static void Create()
@@ -28,5 +29,16 @@ public static class OnlineTestSceneBuilder
     {
         var report = BuildPipeline.BuildPlayer(new[] { ScenePath, GameScenes.Daruma }, ExePath, BuildTarget.StandaloneWindows64, BuildOptions.ShowBuiltPlayer);
         Debug.Log($"{ExePath}: {report.summary.result}");
+    }
+
+    /// <summary>だるま役のスマホ(Android)に入れるアプリを作る。終わったら、元のビルド先に戻す。</summary>
+    [MenuItem("Tools/Online/Build Phone VR (Android)")]
+    public static void BuildPhone()
+    {
+        var target = EditorUserBuildSettings.activeBuildTarget;
+        var report = BuildPipeline.BuildPlayer(new[] { ScenePath, GameScenes.Daruma }, ApkPath, BuildTarget.Android, BuildOptions.ShowBuiltPlayer);
+        Debug.Log($"{ApkPath}: {report.summary.result}");
+        if (EditorUserBuildSettings.activeBuildTarget != target)
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildPipeline.GetBuildTargetGroup(target), target);
     }
 }

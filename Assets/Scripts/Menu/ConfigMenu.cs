@@ -70,6 +70,7 @@ public class ConfigMenu : MonoBehaviour
 
     void OnGUI()
     {
+        if (PhoneVR.IsDevice) return; // スマホVRには出さない
         GUI.depth = -20; // どの表示よりも手前
         menu.Begin(open ? ShotMenu.Aim() : ButtonAim);
         if (!open)

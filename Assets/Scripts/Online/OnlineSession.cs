@@ -25,10 +25,12 @@ public class OnlineSession : MonoBehaviour
     public OnlineHost Host { get; private set; }
     public List<OnlineClient> Clients { get; } = new List<OnlineClient>(); // 動作確認では、1台で何人分も入れる
     IOnlineRoom room;
+    LanBeacon beacon;
 
     public void Open(OnlineHost host)
     {
         Host = host;
+        beacon = new LanBeacon();
         host.Started += () => Enter(host);
     }
 
@@ -55,6 +57,7 @@ public class OnlineSession : MonoBehaviour
     void Update()
     {
         Host?.Update();
+        if (Host != null) beacon.Poll(!Host.HasVR);
         foreach (var client in Clients) client.Update();
     }
 
@@ -82,6 +85,8 @@ public class OnlineSession : MonoBehaviour
         Clients.Clear();
         Host?.Dispose();
         Host = null;
+        beacon?.Dispose();
+        beacon = null;
         room = null;
     }
 }

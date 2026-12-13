@@ -60,7 +60,8 @@ public class OnlineMatch : MonoBehaviour
         if (IsVR)
         {
             menuCamera.SetActive(false);
-            vr.GetComponent<PCVRControl>().UseWholeScreen();
+            if (PhoneVR.IsDevice) PhoneVR.Begin(vr.gameObject, PhoneTexts);
+            else vr.GetComponent<PCVRControl>().UseWholeScreen();
             vr.gameObject.AddComponent<AudioListener>();
         }
         else
@@ -272,9 +273,12 @@ public class OnlineMatch : MonoBehaviour
         }
     }
 
+    /// <summary>スマホVRでは画面に直接描けないので、視界の中に出す文字を渡す。</summary>
+    (string info, string notice) PhoneTexts() => (board.Summary, board.ResultText + (room.IsOpen ? "" : "\nホストとの接続が切れました"));
+
     void OnGUI()
     {
-        if (ConfigMenu.IsOpen) return;
+        if (ConfigMenu.IsOpen || (IsVR && PhoneVR.IsDevice)) return;
         GUI.depth = -3;
         if (MatchJudge.IsOver) return;
         // VR役は下に弾の表示が、手側は上にボタンや見出しがあるので、空いている方に出す
