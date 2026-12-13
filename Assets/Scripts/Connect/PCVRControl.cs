@@ -1,0 +1,97 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+/// <summary>
+/// VR機器なしで、PCでVR側を操作する(接続テスト用)。
+/// 右ドラッグで見回す / Tで後ろを向く / Vで小窓とDisplay 2を切り替え。撃つのはEnterか見つめ続ける。
+/// </summary>
+[RequireComponent(typeof(Camera))]
+public class PCVRControl : MonoBehaviour
+{
+    /// <summary>VRの画面にだけ映す物のレイヤー(Unity標準のTransparentFXを借りる)。</summary>
+    public const int VROnlyLayer = 1;
+    /// <summary>手の側の画面にだけ映す物のレイヤー(Unity標準のIgnore Raycastを借りる)。</summary>
+    public const int HandOnlyLayer = 2;
+
+    [SerializeField] float degreesPerPixel = 0.2f;
+    [Tooltip("手の側の画面に重ねる小窓の位置と大きさ(画面を1とした比率)")]
+    [SerializeField] Rect inset = new Rect(0.35f, 0f, 0.3f, 0.3f);
+
+    Camera view;
+    float yaw, pitch;
+    DarumaTurnController turn;
+    VRAttackController attack;
+    GazeAimer aimer;
+    float hitTime = float.NegativeInfinity;
+
+    void Awake()
+    {
+        view = GetComponent<Camera>();
+        yaw = transform.eulerAngles.y;
+        pitch = Mathf.DeltaAngle(0f, transform.eulerAngles.x);
+        ShowInset(true);
+        turn = GetComponent<DarumaTurnController>();
+        attack = GetComponent<VRAttackController>();
+        aimer = GetComponent<GazeAimer>();
+        attack.onAttack.AddListener(_ => hitTime = Time.time);
+    }
+
+    /// <summary>小窓の上に、VRの状態と、撃つために次に何をするかを出す。VRをDisplay 2に移しても同じ場所に出す。</summary>
+    void OnGUI()
+    {
+        GUI.depth = -2;
+        var area = new Rect(inset.x * Screen.width, (1f - inset.y - inset.height) * Screen.height,
+            inset.width * Screen.width, inset.height * Screen.height);
+        float line = Screen.height / 32f;
+        var style = new GUIStyle(GUI.skin.box)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontSize = Mathf.RoundToInt(line * 0.7f),
+            fontStyle = FontStyle.Bold,
+        };
+        style.normal.textColor = Color.white;
+
+        string state = turn.State == DarumaTurnController.TurnState.Back ? "背中を向けている(弾を貯める)"
+            : turn.State == DarumaTurnController.TurnState.Grace ? "振り向いた" : "見張り中";
+        var ammo = new string('●', attack.Ammo) + new string('○', attack.maxAmmo - attack.Ammo);
+        GUI.Box(new Rect(area.x, area.y - line * 2f, area.width, line), $"VR: {state}  弾 {ammo}", style);
+
+        string next;
+        if (Time.time - hitTime < 1.5f) next = "命中！";
+        else if (!attack.HasAmmo) next = "弾がない(Tで背中を向けて貯める)";
+        else if (aimer.CurrentTarget == null) next = "相手を中心に合わせる(右ドラッグ)";
+        else next = $"狙っている {Mathf.RoundToInt(attack.DwellProgress * 100)}%(Enterですぐ撃つ)";
+        GUI.Box(new Rect(area.x, area.y - line, area.width, line), next, style);
+    }
+
+    void ShowInset(bool shown)
+    {
+        view.targetDisplay = shown ? 0 : 1;
+        view.rect = shown ? inset : new Rect(0f, 0f, 1f, 1f);
+        view.depth = 10; // 手の側の画面より手前
+    }
+
+    void Update()
+    {
+        var keyboard = Keyboard.current;
+        if (keyboard != null)
+        {
+            if (keyboard.tKey.wasPressedThisFrame) yaw += 180f;
+            if (keyboard.vKey.wasPressedThisFrame) ShowInset(view.targetDisplay != 0);
+        }
+        var mouse = Mouse.current;
+        if (mouse != null && mouse.rightButton.isPressed)
+        {
+            var delta = mouse.delta.ReadValue() * degreesPerPixel;
+            yaw += delta.x;
+            pitch = Mathf.Clamp(pitch - delta.y, -60f, 70f);
+        }
+        transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
+    }
+
+    // 照準や弾の表示は後から作られるので、毎コマVR専用のレイヤーにする
+    void LateUpdate()
+    {
+        foreach (Transform child in transform) child.gameObject.layer = VROnlyLayer;
+    }
+}

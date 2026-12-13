@@ -5,7 +5,7 @@ using System.Text;
 using UnityEngine;
 
 /// <summary>移動指示。</summary>
-public enum HandMove { Stop, Forward, Left, Right }
+public enum HandMove { Stop, Forward, Left, Right, Back }
 
 /// <summary>
 /// Tools/hand_tracking/hand_aim.py からのUDPを受け取る。
@@ -34,6 +34,9 @@ public class HandAimReceiver : MonoBehaviour
     /// <summary>手がグーで、隠れる指示をしている間はtrue。</summary>
     public bool IsHideMode { get; private set; }
 
+    /// <summary>認識側が今何人プレイか。受信できていなければ0。</summary>
+    public int Players { get; private set; }
+
     /// <summary>手の動きを記録している間はtrue。</summary>
     public bool IsRecording { get; private set; }
     /// <summary>今の記録に付けた印の数。</summary>
@@ -57,12 +60,14 @@ public class HandAimReceiver : MonoBehaviour
         public string move;
         public bool recording;
         public int marks;
+        public int players;
     }
 
     UdpClient client;
     int session;
     int fireCount;
     float lastReceived;
+    float nextPlayersRequest;
 
     public void StartCalibration() => Send("calibrate");
     public void CancelCalibration() => Send("cancel");
@@ -70,6 +75,17 @@ public class HandAimReceiver : MonoBehaviour
     public void ToggleRecording() => Send("record");
     /// <summary>記録に「今おかしかった」の印を付ける。</summary>
     public void AddMark() => Send("mark");
+
+    /// <summary>
+    /// 認識の人数(1人か2人)を合わせる。キャリブレーションも、その人数のものに切り替わる。
+    /// 毎フレーム呼ぶ。人数が違う間は伝え続けるので、認識を後から起動しても合う。
+    /// </summary>
+    public void KeepPlayers(int count)
+    {
+        if (Players == 0 || Players == count || Time.unscaledTime < nextPlayersRequest) return;
+        nextPlayersRequest = Time.unscaledTime + 2f;
+        Send($"players{count}");
+    }
 
     void Send(string command)
     {
@@ -129,6 +145,7 @@ public class HandAimReceiver : MonoBehaviour
             IsCommandMode = false;
             IsHideMode = false;
             IsRecording = false;
+            Players = 0;
             Move = HandMove.Stop;
         }
     }
@@ -146,6 +163,7 @@ public class HandAimReceiver : MonoBehaviour
         Move = IsCommandMode && Enum.TryParse(p.move, true, out HandMove move) ? move : HandMove.Stop;
         IsRecording = p.recording;
         Marks = p.marks;
+        Players = p.players;
 
         // 接続直後やPython再起動直後は、過去の発射数を取り込むだけにする
         if (p.session != session)

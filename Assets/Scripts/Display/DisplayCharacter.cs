@@ -15,7 +15,7 @@ public class DisplayCharacter : MonoBehaviour
     [SerializeField] float maxDistance = 100f;
     [SerializeField] float recoilDistance = 0.12f;
     [SerializeField] float recoilRecoverSeconds = 0.12f;
-    [SerializeField] float walkSpeed = 2.5f;
+    [SerializeField] float walkSpeed = 3f;
     [Tooltip("遮蔽物の面からこの距離に隠れる。近すぎると銃口が壁の向こうに出る")]
     [SerializeField] float coverStandoff = 1f;
     [SerializeField] float bodyRadius = 0.45f;
@@ -26,7 +26,55 @@ public class DisplayCharacter : MonoBehaviour
     /// <summary>撃ったとき。引数は飛び始めた弾。後でGameManagerが受け取る。</summary>
     public event Action<Bullet> Shot;
 
+    /// <summary>遮蔽物の裏でしゃがみきって、止まっている。VRからは見えない扱いにする。</summary>
+    public bool IsConcealed => IsAlive && IsHiding && !IsMoving && crouch >= 1f && CoverAhead(transform.forward, 2.5f) != null;
+
+    /// <summary>ガンファイトモードか。移動は隣の遮蔽物まで、隠れるのはその場で、弾は目の高さから飛ぶ。</summary>
+    public bool IsDuel => duelist != null;
+    Duelist duelist;
+
+    /// <summary>遮蔽物が壊れて棒立ちになっている。移動も隠れることもできない。</summary>
+    public bool IsStaggered => Time.time < staggerUntil;
+    [Tooltip("遮蔽物が壊れたときに棒立ちになる秒数")]
+    [SerializeField] float staggerSeconds = 1f;
+    float staggerUntil;
+
+    public bool IsHidingBehind(Cover cover) => IsAlive && IsHiding && CoverAhead(transform.forward, 2.5f) == cover;
+
+    public void Stagger()
+    {
+        staggerUntil = Time.time + staggerSeconds;
+        IsHiding = false;
+        heading = null;
+        path.Clear();
+    }
+
+    [Tooltip("照準が画面の左右の端からこの幅に入ると、視点が回る(画面の幅を1とした比率)。ガンファイトのみ")]
+    [SerializeField] float panEdge = 0.15f;
+    [SerializeField] float panSpeed = 90f; // 度/秒(端まで寄せたとき)
+    float pan;
+
+    /// <summary>照準を端に寄せている間、視点と銃を左右に回す。体の向き(移動の前後左右)は変えない。</summary>
+    public void Pan(float aimX)
+    {
+        if (!IsAlive || !IsDuel) return;
+        float into = (Mathf.Abs(aimX - 0.5f) - (0.5f - panEdge)) / panEdge; // 端の範囲にどれだけ入ったか
+        if (into <= 0f) return;
+        float step = Mathf.Sign(aimX - 0.5f) * Mathf.Clamp01(into) * panSpeed * Config.PanSpeed.Rate * Time.deltaTime;
+        pan = Mathf.Repeat(pan + step, 360f); // 何周でも回れる
+    }
+
+    [Tooltip("撃った所が敵の頭か体にこの距離より近ければ、吸い寄せる(画面の高さを1とした比率)。ガンファイトのみ")]
+    [SerializeField] float assistRadius = 0.06f;
+    [Tooltip("どれだけ吸い寄せるか。0なら補正なし、1なら中心に合わせる")]
+    [SerializeField, Range(0f, 1f)] float assistStrength = 0.5f;
+
+    [Tooltip("左右に遮蔽物がないときに、一度の指示で動く距離(m)。ガンファイトのみ")]
+    [SerializeField] float sideStep = 3f;
+
+    bool reloadPose; // 銃をリロードの形にしている
     Vector3 gunRest;
+    AudioSource fireSound;
     float recoil; // 1=反動の直後、0=元の位置
     readonly Queue<Vector3> path = new Queue<Vector3>();
 
@@ -47,6 +95,7 @@ public class DisplayCharacter : MonoBehaviour
     void Awake()
     {
         gunRest = gun.localPosition;
+        fireSound = GunSound.AddSource(gameObject, "gun_fire");
         foreach (Transform child in transform) parts.Add((child, child.localPosition, child.localScale));
         hitbox = GetComponent<CapsuleCollider>();
         if (hitbox != null) (hitboxCenter, hitboxHeight) = (hitbox.center, hitbox.height);
@@ -54,9 +103,13 @@ public class DisplayCharacter : MonoBehaviour
 
     void Start()
     {
+        duelist = GetComponent<Duelist>(); // シーンで後から付くので、ここで調べる
         var field = FindAnyObjectByType<FieldCenter>();
         if (field != null) center = field.transform.position;
     }
+
+    /// <summary>銃声を、このキャラの位置から聞こえる音にする。falseなら、どこにいても同じ大きさ。</summary>
+    public void SetSound3D(bool on) => GunSound.Set3D(fireSound, on);
 
     /// <summary>場から消えて、一人称の画面も止める。</summary>
     public void Despawn()
@@ -82,10 +135,13 @@ public class DisplayCharacter : MonoBehaviour
         dodge = null;
         path.Clear();
         IsHiding = false;
+        staggerUntil = 0f;
+        pan = 0f;
         crouch = 0f;
         recoil = 0f;
         Crouch();
         gun.localPosition = gunRest;
+        eyeCamera.transform.localRotation = Quaternion.identity;
     }
 
     void SetPresent(bool present)
@@ -105,14 +161,56 @@ public class DisplayCharacter : MonoBehaviour
     /// <summary>指定位置へ弾を撃つ。弾は銃口から、画面で狙った所へ飛ぶ。</summary>
     public void Shoot(Vector2 viewportPoint)
     {
-        if (!IsAlive) return;
+        if (!IsAlive || (IsDuel && IsMoving)) return; // ガンファイトは走っている間は撃てない
+        if (IsDuel && !duelist.TryUseAmmo()) return;  // リロード中
+        if (IsDuel) viewportPoint = Assist(viewportPoint);
         AimAt(viewportPoint);
-        var direction = TargetPoint(viewportPoint) - muzzle.position;
-        var bullet = Instantiate(bulletPrefab, muzzle.position, Quaternion.LookRotation(direction));
+        // ガンファイトは見えている所にそのまま当たるように、目の位置から飛ばす
+        var origin = IsDuel
+            ? eyeCamera.transform.position + eyeCamera.ViewportPointToRay(viewportPoint).direction * 0.5f
+            : muzzle.position;
+        var direction = TargetPoint(viewportPoint) - origin;
+        var bullet = Instantiate(bulletPrefab, origin, Quaternion.LookRotation(direction));
         bullet.Launch(direction, transform);
         Instantiate(muzzleFlashPrefab, muzzle.position, Quaternion.identity);
         recoil = 1f;
+        fireSound.PlayOneShot(fireSound.clip); // 連射しても前の音を切らない
         Shot?.Invoke(bullet);
+    }
+
+    /// <summary>撃つ瞬間だけの軽い照準補正。近くに見えている敵の頭か体があれば、少し寄せる。</summary>
+    Vector2 Assist(Vector2 aim)
+    {
+        Vector2 best = aim;
+        float bestDistance = assistRadius;
+        foreach (var enemy in FindObjectsByType<Duelist>())
+        {
+            var character = enemy.GetComponent<DisplayCharacter>();
+            if (character == this || !character.IsAlive) continue;
+            foreach (var name in new[] { "Head", "Body" })
+            {
+                var point = enemy.transform.Find(name).position;
+                var seen = eyeCamera.WorldToViewportPoint(point);
+                var offset = (Vector2)seen - aim;
+                offset.x *= eyeCamera.aspect;
+                if (seen.z <= 0f || offset.magnitude >= bestDistance || !CanSee(point, enemy.transform)) continue;
+                (best, bestDistance) = (seen, offset.magnitude);
+            }
+        }
+        return Vector2.Lerp(aim, best, assistStrength * Config.AimAssist.Rate);
+    }
+
+    /// <summary>目からその点まで、遮蔽物などに遮られていないか。</summary>
+    bool CanSee(Vector3 point, Transform target)
+    {
+        var from = eyeCamera.transform.position;
+        foreach (var hit in Physics.RaycastAll(from, point - from, Vector3.Distance(from, point)))
+        {
+            if (hit.collider.transform.IsChildOf(transform) || hit.collider.transform.IsChildOf(target)) continue;
+            if (hit.collider.TryGetComponent<Cover>(out var cover) && !cover.BlocksBullets) continue;
+            return false;
+        }
+        return true;
     }
 
     /// <summary>
@@ -135,13 +233,50 @@ public class DisplayCharacter : MonoBehaviour
     /// </summary>
     public void SetHiding(bool hiding)
     {
-        if (!IsAlive || hiding == IsHiding) return;
+        if (!IsAlive || hiding == IsHiding || (hiding && IsStaggered)) return;
         IsHiding = hiding;
         if (!hiding) return;
         heading = null;
         path.Clear();
+        if (IsDuel) return; // その場でしゃがむ
         var cover = NearestCover();
         if (cover != null) WalkTo(cover);
+    }
+
+    /// <summary>
+    /// directionの方向(自分から見た前後左右)で一番近い遮蔽物の裏まで走る。
+    /// その方向に遮蔽物がないとき、左右ならsideStepだけ動く(床の端まで)。前後は動かない。
+    /// </summary>
+    public void RunToCover(Vector3 direction)
+    {
+        if (!IsAlive || IsHiding || IsStaggered) return;
+        var world = transform.TransformDirection(direction).normalized;
+        // 左右は真横に近いものだけ。前後は斜めも選ぶ
+        float minCos = Mathf.Abs(direction.x) > 0.5f ? 0.85f : 0.5f;
+        Cover best = null;
+        float bestDistance = float.MaxValue;
+        foreach (var cover in FindObjectsByType<Cover>())
+        {
+            var offset = Flat(HidePoint(cover) - transform.position);
+            float distance = offset.magnitude;
+            if (distance < 0.5f || distance >= bestDistance || Vector3.Dot(offset / distance, world) < minCos) continue;
+            (best, bestDistance) = (cover, distance);
+        }
+        if (best != null) WalkTo(best);
+        else if (Mathf.Abs(direction.x) > 0.5f) StepSideways(world);
+    }
+
+    void StepSideways(Vector3 direction)
+    {
+        for (float distance = sideStep; distance > 0.3f; distance -= 0.25f)
+        {
+            var goal = transform.position + direction * distance;
+            if (!Physics.Raycast(goal + direction * bodyRadius + Vector3.up, Vector3.down, 2f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue; // 床の外
+            path.Clear();
+            path.Enqueue(goal);
+            return;
+        }
     }
 
     Cover NearestCover()
@@ -292,11 +427,18 @@ public class DisplayCharacter : MonoBehaviour
         FaceCenter();
     }
 
-    /// <summary>画面のその位置に見えている場所。</summary>
+    /// <summary>画面のその位置にある場所。弾がすり抜ける遮蔽物は飛ばして、その奥を狙う。</summary>
     Vector3 TargetPoint(Vector2 viewportPoint)
     {
         var ray = eyeCamera.ViewportPointToRay(viewportPoint);
-        return Physics.Raycast(ray, out var hit, maxDistance) ? hit.point : ray.GetPoint(maxDistance);
+        float distance = maxDistance;
+        foreach (var hit in Physics.RaycastAll(ray, maxDistance))
+        {
+            if (hit.collider.transform.IsChildOf(transform)) continue;
+            if (hit.collider.TryGetComponent<Cover>(out var cover) && !cover.BlocksBullets) continue;
+            distance = Mathf.Min(distance, hit.distance);
+        }
+        return ray.GetPoint(distance);
     }
 
     void Update()
@@ -306,8 +448,49 @@ public class DisplayCharacter : MonoBehaviour
         FollowPath();
         recoil = Mathf.MoveTowards(recoil, 0f, Time.deltaTime / recoilRecoverSeconds);
         Crouch();
-        gun.localPosition = Lowered(gunRest) + Vector3.back * (recoilDistance * recoil);
+        var turn = Quaternion.Euler(0f, pan, 0f);
+        gun.localPosition = turn * (Lowered(gunRest) + Vector3.back * (recoilDistance * recoil));
+        var eye = eyeCamera.transform; // 位置はCrouchが毎コマ戻すので、ここで回した位置にする
+        eye.localPosition = turn * eye.localPosition;
+        eye.localRotation = turn;
     }
+
+    // リロード音の山に合わせた時点(秒)
+    const float ReleaseAt = 0.21f;  // 弾倉を外す
+    const float InsertAt = 1.38f;   // 弾倉を入れる
+    const float ChamberAt = 3.03f;  // 最後のカシャ。ここで前を向く
+
+    // 仮のリロードモーション。銃口を上げて傾け、音に合わせて外す・入れる動きをする。
+    // 最後は構えたまま溜めてから、パッと前に向ける。
+    // 狙う向き(AimAt)より後に上書きしたいので、LateUpdateで行う
+    void LateUpdate()
+    {
+        bool reloading = IsAlive && IsDuel && duelist.IsReloading;
+        if (!reloading && !reloadPose) return;
+        reloadPose = reloading;
+
+        float weight = 0f, release = 0f, insert = 0f, chamber = 0f;
+        if (reloading)
+        {
+            float elapsed = duelist.ReloadElapsed;
+            float raise = Mathf.SmoothStep(0f, 1f, elapsed / 0.18f);
+            float back = Mathf.Clamp01((elapsed - (ChamberAt - 0.3f)) / 0.3f); // 前に戻す進み具合
+            weight = raise * (1f - back * back * back * back);  // 起こりはゆっくりで、最後に一気に戻る
+            release = Knock(elapsed, ReleaseAt);
+            insert = Knock(elapsed, InsertAt);
+            chamber = Knock(elapsed, ChamberAt);
+        }
+        var turn = Quaternion.Euler(0f, pan, 0f);
+        var pose = Vector3.Lerp(Vector3.zero, new Vector3(-40f, -15f, 35f), weight)
+            + new Vector3(12f, 0f, 10f) * release + new Vector3(-10f, 0f, -6f) * insert + new Vector3(-6f, 0f, 0f) * chamber;
+        gun.localRotation = turn * Quaternion.Euler(pose);
+        gun.localPosition += turn * (Vector3.down * (0.05f * weight + 0.035f * release)
+            + Vector3.up * (0.045f * insert) + Vector3.back * (0.05f * chamber));
+    }
+
+    /// <summary>atの瞬間に一度だけ突く動きの強さ(0〜1)。直前に素早く立ち上がって、少しかけて戻る。</summary>
+    static float Knock(float time, float at) =>
+        time < at ? Mathf.Clamp01(1f - (at - time) / 0.05f) : Mathf.SmoothStep(1f, 0f, (time - at) / 0.16f);
 
     /// <summary>目・銃・体と当たり判定を、まとめて低くする。</summary>
     void Crouch()

@@ -12,43 +12,71 @@ public class DisplayHandInput : MonoBehaviour
 
     void OnFired(Vector2 point)
     {
-        if (receiver.IsCommandMode || receiver.IsHideMode) return;
+        if (ConfigMenu.IsOpen)
+        {
+            if (ShotMenu.CanOperate(screen)) ConfigMenu.Fire(point);
+            return;
+        }
+        if (ShotMenu.CanOperate(screen) && ConfigMenu.FireAtButton(OnWholeScreen(point))) return; // 弾は撃たない
+        if (MatchJudge.IsOver && ShotMenu.CanOperate(screen)) MatchJudge.Fire(point); // 結果の画面のボタン
+        if (MatchJudge.IsOver || receiver.IsCommandMode || receiver.IsHideMode) return;
         // 出る場所を選んでいる間は、撃つ操作が「ここに出る」になる
         if (spawn.IsSelecting) spawn.Select(point);
         else character.Shoot(point);
     }
 
+    // ダルマの結果の画面では、2人プレイでも1Pが画面全体を狙う
+    Vector2 OnWholeScreen(Vector2 point) => MatchJudge.IsShowingResult ? point : ShotMenu.ToScreen(screen, point);
+
     HandMove lastMove;
+    PlayerScreen screen;
+
+    void Awake() => screen = GetComponent<PlayerScreen>();
 
     void Update()
     {
+        if (ShotMenu.CanOperate(screen))
+            ConfigMenu.ButtonAim = receiver.HasHand && !receiver.IsCommandMode && !receiver.IsHideMode
+                ? OnWholeScreen(receiver.Aim) : (Vector2?)null;
+        if (ConfigMenu.IsOpen) return;
         if (spawn.IsSelecting)
         {
             lastMove = HandMove.Stop;
             if (receiver.HasHand && !receiver.IsCalibrating) spawn.Highlight(receiver.Aim);
             return;
         }
+        // 隠れるのはグーのときだけ。手を見失っただけでは隠れない
         character.SetHiding(receiver.IsHideMode);
         if (receiver.IsCalibrating) return;
         var move = receiver.Move;
         if (receiver.IsCommandMode)
         {
             // 手を倒した瞬間に一度だけ指示する。あとはグーを出すまでキャラが歩き続ける
-            if (move != HandMove.Stop && move != lastMove) character.Walk(Side(move));
+            if (move != HandMove.Stop && move != lastMove)
+            {
+                if (character.IsDuel) character.RunToCover(Direction(move));
+                else if (move != HandMove.Back) character.Walk(Side(move)); // だるまモードは後ろに下がれない
+            }
         }
-        else if (receiver.HasHand && !receiver.IsHideMode) character.AimAt(receiver.Aim);
+        else if (receiver.HasHand && !receiver.IsHideMode)
+        {
+            character.Pan(receiver.Aim.x);
+            character.AimAt(receiver.Aim);
+        }
         lastMove = move;
     }
 
     void OnGUI()
     {
         if (spawn.IsSelecting) return;
-        if (receiver.IsHideMode) DrawHiding();
-        if (!receiver.IsCommandMode) return;
-        CommandModeOverlay.Draw(receiver.Move, character.IsMoving);
+        var area = PlayerScreen.AreaOf(screen);
+        GUI.BeginGroup(area);
+        if (receiver.IsHideMode) DrawHiding(area.size);
+        if (receiver.IsCommandMode) CommandModeOverlay.Draw(receiver.Move, character.IsMoving, area.size, character.IsDuel);
+        GUI.EndGroup();
     }
 
-    void DrawHiding()
+    void DrawHiding(Vector2 size)
     {
         var style = new GUIStyle(GUI.skin.label)
         {
@@ -57,9 +85,17 @@ public class DisplayHandInput : MonoBehaviour
             fontStyle = FontStyle.Bold,
         };
         style.normal.textColor = Color.white;
-        GUI.Label(new Rect(0, Screen.height * 0.08f, Screen.width, Screen.height * 0.1f),
+        GUI.Label(new Rect(0, size.y * 0.08f, size.x, size.y * 0.1f),
             character.IsMoving ? "隠れに移動中" : "隠れています", style);
     }
+
+    static Vector3 Direction(HandMove move) => move switch
+    {
+        HandMove.Left => Vector3.left,
+        HandMove.Right => Vector3.right,
+        HandMove.Back => Vector3.back,
+        _ => Vector3.forward,
+    };
 
     static int Side(HandMove move) => move == HandMove.Left ? -1 : move == HandMove.Right ? 1 : 0;
 }

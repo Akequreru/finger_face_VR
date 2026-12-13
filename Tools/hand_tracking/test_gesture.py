@@ -3,7 +3,7 @@ import unittest
 
 import numpy as np
 
-from gesture import FINGERS, FIST, FORWARD, LEFT, OPEN, OTHER, POINT, RIGHT, STOP, Gesture, classify
+from gesture import BACK, FINGERS, FIST, FORWARD, LEFT, OPEN, OTHER, POINT, RIGHT, STOP, Gesture, classify
 
 
 def hand(extended=(True, True, True, True), forward=0.0, side=0.0, thumb_out=False):
@@ -64,6 +64,38 @@ class FistHoldTest(unittest.TestCase):
             t = self.run_for(g, hand((False,) * 4), 0)
             self.run_for(g, hand(fingers, thumb_out=True), t)
             self.assertEqual(g.pose, expected)
+
+
+class BackTest(unittest.TestCase):
+    def run_for(self, gesture, pts, start, seconds=0.5):
+        for i in range(int(seconds * 30)):
+            gesture.update(start + i / 30, pts)
+        return start + seconds
+
+    def test_showing_back_of_hand_moves_back(self):
+        for mirror in (1, -1):  # 右手でも左手でも同じ
+            palm = hand() * np.array([mirror, 1, 1])
+            back = palm * np.array([-1, 1, 1])
+            g = Gesture()
+            t = self.run_for(g, palm, 0)
+            self.assertEqual((g.pose, g.move), (OPEN, STOP))
+            t = self.run_for(g, back, t)
+            self.assertEqual((g.pose, g.move), (OPEN, BACK))
+            self.run_for(g, palm, t)
+            self.assertEqual(g.move, STOP)
+
+
+class ForwardTest(unittest.TestCase):
+    def test_short_fingers_move_forward_even_if_depth_is_wrong(self):
+        g = Gesture()
+        for i in range(15):
+            g.update(i / 30, hand())
+        tipped = hand() * np.array([1, 0.35, 1])  # 画面上で縦に縮む
+        tipped[:, 2] = -tipped[:, 1]               # 奥行きは逆向き(後ろに倒れたように)推定される
+        tipped[4] = tipped[6] + np.array([-0.08, 0, 0])
+        for i in range(15, 30):
+            g.update(i / 30, tipped)
+        self.assertEqual((g.pose, g.move), (OPEN, FORWARD))
 
 
 class GestureTest(unittest.TestCase):
