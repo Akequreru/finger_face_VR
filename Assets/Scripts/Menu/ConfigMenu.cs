@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// 設定画面。タイトルへ戻るボタンもここにある。各画面の「設定」、左上の「メニュー」、Tabキーで開く。
-/// 開いている間は時間が止まる。2人プレイで撃って選べるのは1Pだけ。
+/// 開いている間は時間が止まる(オンラインでは、ほかの人も止まってしまうので止めない)。2人プレイで撃って選べるのは1Pだけ。
 /// </summary>
 public class ConfigMenu : MonoBehaviour
 {
@@ -51,6 +51,7 @@ public class ConfigMenu : MonoBehaviour
     void Toggle()
     {
         open = !open;
+        if (OnlineSession.InMatch) return;
         if (open) (timeScale, Time.timeScale) = (Time.timeScale, 0f);
         else Time.timeScale = timeScale;
     }
@@ -88,7 +89,7 @@ public class ConfigMenu : MonoBehaviour
             menu.Button(new Rect(0.76f, y, 0.12f, 0.1f), "＋", () => Change(setting, 1));
             y -= 0.12f;
         }
-        if (HandSpeaker.DeviceName != null)
+        if (HandSpeaker.DeviceName != null && !OnlineSession.InMatch)
         {
             ShotMenu.Label(new Rect(0.1f, y, 0.36f, 0.1f), "手側のスピーカー(ダルマ)", 0.035f, TextAnchor.MiddleLeft);
             ShotMenu.Label(new Rect(0.44f, y, 0.31f, 0.1f), HandSpeaker.DeviceName, 0.025f);
@@ -99,7 +100,8 @@ public class ConfigMenu : MonoBehaviour
         {
             foreach (var setting in Config.All) setting.Reset();
         }, 0.04f);
-        if (!inTitle) menu.Button(new Rect(0.37f, 0.06f, 0.24f, 0.12f), "タイトルへ", () => GameScenes.Load(GameScenes.Title), 0.04f);
+        if (OnlineSession.InMatch) menu.Button(new Rect(0.37f, 0.06f, 0.24f, 0.12f), "部屋を出る", OnlineSession.Leave, 0.04f);
+        else if (!inTitle) menu.Button(new Rect(0.37f, 0.06f, 0.24f, 0.12f), "タイトルへ", () => GameScenes.Load(GameScenes.Title), 0.04f);
         menu.Button(new Rect(0.64f, 0.06f, 0.24f, 0.12f), "閉じる", Toggle, 0.04f);
         menu.DrawAim();
     }

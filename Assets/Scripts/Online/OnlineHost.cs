@@ -8,7 +8,7 @@ using UnityEngine;
 /// 部屋を持つ側。入室を受け付けて、プレイヤーIDを割り当てる。
 /// VRがつながるまで、ほかの手側PCは入れない。このPCの手側は0人でもよい。
 /// </summary>
-public class OnlineHost : IDisposable
+public class OnlineHost : IOnlineRoom
 {
     readonly ITransport transport;
     readonly Dictionary<int, Member> members = new Dictionary<int, Member>(); // 入室した接続だけ
@@ -21,15 +21,21 @@ public class OnlineHost : IDisposable
         public ushort roundTripMs;
     }
 
+    public event Action Started;
+    public event Action<HandState> HandReceived;
+    public event Action<VRState> VRReceived;
+
     /// <summary>このPCの手側のプレイヤーID。</summary>
-    public byte[] LocalIds { get; }
+    public byte[] Ids { get; }
+    public bool IsOpen => true;
+    bool playing; // 始まったら、もう入れない
     public bool HasVR => members.Values.Any(m => m.ids.Contains(Messages.VRPlayerId));
 
     public OnlineHost(ITransport transport, int localHands)
     {
         if (localHands < 0 || localHands > Messages.MaxHandsPerPC) throw new ArgumentOutOfRangeException(nameof(localHands));
         this.transport = transport;
-        LocalIds = Enumerable.Range(0, localHands).Select(i => (byte)i).ToArray();
+        Ids = Enumerable.Range(0, localHands).Select(i => (byte)i).ToArray();
         transport.Received += OnReceived;
         transport.Disconnected += OnDisconnected;
     }
@@ -41,12 +47,34 @@ public class OnlineHost : IDisposable
         if (Time.realtimeSinceStartupAsDouble >= nextRoomState) SendRoomState();
     }
 
-    public List<OnlinePlayer> Players()
+    public List<OnlinePlayer> Players
     {
-        var players = LocalIds.Select(id => new OnlinePlayer { Id = id }).ToList();
-        foreach (var member in members.Values)
-            players.AddRange(member.ids.Select(id => new OnlinePlayer { Id = id, RoundTripMs = member.roundTripMs }));
-        return players.OrderBy(p => p.Id).ToList();
+        get
+        {
+            var players = Ids.Select(id => new OnlinePlayer { Id = id }).ToList();
+            foreach (var member in members.Values)
+                players.AddRange(member.ids.Select(id => new OnlinePlayer { Id = id, RoundTripMs = member.roundTripMs }));
+            return players.OrderBy(p => p.Id).ToList();
+        }
+    }
+
+    /// <summary>全員で試合を始める。VRがいなければ何もしない。</summary>
+    public void StartMatch()
+    {
+        if (playing || !HasVR) return;
+        playing = true;
+        SendRoomState(); // 始まる時点の顔ぶれを、先に知らせる
+        SendToAll(Messages.Start(), reliable: true);
+        Started?.Invoke();
+    }
+
+    public void SendHand(HandState state) => SendToAll(Messages.HandState(state), reliable: false);
+    public void SendVR(VRState state) => SendToAll(Messages.VRState(state), reliable: false);
+
+    void SendToAll(byte[] message, bool reliable, int except = 0)
+    {
+        foreach (int connection in members.Keys)
+            if (connection != except) transport.Send(connection, message, reliable);
     }
 
     void OnReceived(int connection, byte[] data) => Messages.TryRead(data, (type, reader) =>
@@ -58,6 +86,20 @@ public class OnlineHost : IDisposable
             double time = reader.ReadDouble();
             member.roundTripMs = reader.ReadUInt16();
             transport.Send(connection, Messages.Pong(time), reliable: false);
+        }
+        else if (type == MessageType.HandState && joined)
+        {
+            var state = HandState.Read(reader);
+            if (state.Id == Messages.VRPlayerId || !member.ids.Contains(state.Id)) return; // ほかの人のふりはできない
+            SendToAll(data, reliable: false, except: connection);
+            HandReceived?.Invoke(state);
+        }
+        else if (type == MessageType.VRState && joined)
+        {
+            var state = VRState.Read(reader);
+            if (!member.ids.Contains(Messages.VRPlayerId)) return;
+            SendToAll(data, reliable: false, except: connection);
+            VRReceived?.Invoke(state);
         }
     });
 
@@ -85,6 +127,7 @@ public class OnlineHost : IDisposable
     RejectReason? Assign(OnlineRole role, int hands, out byte[] ids)
     {
         ids = null;
+        if (playing) return RejectReason.Playing;
         if (role == OnlineRole.VR)
         {
             if (HasVR) return RejectReason.VRTaken;
@@ -93,7 +136,7 @@ public class OnlineHost : IDisposable
         }
         if (role != OnlineRole.Hand || hands < 1 || hands > Messages.MaxHandsPerPC) return RejectReason.BadRequest;
         if (!HasVR) return RejectReason.NoVR;
-        var used = Players().Select(p => p.Id).ToArray();
+        var used = Players.Select(p => p.Id).ToArray();
         var free = Enumerable.Range(0, Messages.MaxHands).Select(i => (byte)i).Except(used).Take(hands).ToArray();
         if (free.Length < hands) return RejectReason.Full;
         ids = free;
@@ -108,8 +151,7 @@ public class OnlineHost : IDisposable
     void SendRoomState()
     {
         nextRoomState = Time.realtimeSinceStartupAsDouble + RoomStateInterval;
-        var message = Messages.RoomState(Players());
-        foreach (int connection in members.Keys) transport.Send(connection, message, reliable: true);
+        SendToAll(Messages.RoomState(Players), reliable: true);
     }
 
     public void Dispose()

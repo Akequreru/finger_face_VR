@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>部屋に入る側。VRと、ホスト以外の手側PCが使う。</summary>
-public class OnlineClient : IDisposable
+public class OnlineClient : IOnlineRoom
 {
     public enum ClientState { Connecting, Joined, Closed }
 
@@ -15,6 +15,11 @@ public class OnlineClient : IDisposable
     double nextPing;
     float roundTrip = -1f; // 秒。まだ測れていなければ負
 
+    public event Action Started;
+    public event Action<HandState> HandReceived;
+    public event Action<VRState> VRReceived;
+
+    public bool IsOpen => State != ClientState.Closed;
     public ClientState State { get; private set; } = ClientState.Connecting;
     /// <summary>断られた理由。断られたのでなければnull。</summary>
     public RejectReason? Rejected { get; private set; }
@@ -43,6 +48,14 @@ public class OnlineClient : IDisposable
         transport.Send(host, Messages.Ping(now, (ushort)Mathf.Min(RoundTripMs, ushort.MaxValue)), reliable: false);
     }
 
+    public void SendHand(HandState state) => Send(Messages.HandState(state));
+    public void SendVR(VRState state) => Send(Messages.VRState(state));
+
+    void Send(byte[] message)
+    {
+        if (State == ClientState.Joined) transport.Send(host, message, reliable: false);
+    }
+
     void OnConnected(int connection)
     {
         host = connection;
@@ -63,6 +76,15 @@ public class OnlineClient : IDisposable
                 break;
             case MessageType.RoomState:
                 Players = Messages.ReadRoomState(reader);
+                break;
+            case MessageType.Start:
+                Started?.Invoke();
+                break;
+            case MessageType.HandState:
+                HandReceived?.Invoke(HandState.Read(reader));
+                break;
+            case MessageType.VRState:
+                VRReceived?.Invoke(VRState.Read(reader));
                 break;
             case MessageType.Pong:
                 float measured = (float)(Time.realtimeSinceStartupAsDouble - reader.ReadDouble());

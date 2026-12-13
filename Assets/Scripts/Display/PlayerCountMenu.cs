@@ -15,6 +15,7 @@ public class PlayerCountMenu : MonoBehaviour
     [SerializeField] float dividerWidth = 4f;
 
     int count; // 0ならまだ選んでいない
+    bool online; // 部屋に入るときに人数を決めてあるので、ここでは選ばない
     HandAimReceiver receiver; // 1Pの受信役。人数を伝えるのにも使う
     HandAimReceiver menuReceiver; // 選ぶまでの間、1Pの手を受け取る
     readonly ShotMenu menu = new ShotMenu();
@@ -27,8 +28,18 @@ public class PlayerCountMenu : MonoBehaviour
 
     void Awake()
     {
+        online = OnlineSession.InMatch;
+        if (online) return; // VR役では、手の受信を始めない
         menuReceiver = gameObject.AddComponent<HandAimReceiver>();
         menuReceiver.Fired += OnFired;
+    }
+
+    void Start()
+    {
+        if (!online) return;
+        var match = gameObject.AddComponent<OnlineMatch>();
+        match.Begin(players, menuCamera);
+        if (match.LocalHands > 0) Show(match.LocalHands);
     }
 
     void OnFired(Vector2 point)
@@ -39,10 +50,15 @@ public class PlayerCountMenu : MonoBehaviour
 
     void Choose(int chosen)
     {
-        count = chosen;
         menuReceiver.Fired -= OnFired;
         menuReceiver.enabled = false; // ポートを空けてから、キャラの受信役を出す
         Destroy(menuReceiver);
+        Show(chosen);
+    }
+
+    void Show(int chosen)
+    {
+        count = chosen;
         menuCamera.SetActive(false);
         for (int i = 0; i < count; i++)
         {
@@ -59,6 +75,7 @@ public class PlayerCountMenu : MonoBehaviour
             receiver.KeepPlayers(count);
             return;
         }
+        if (online) return;
         menuReceiver.KeepPlayers(1); // 選ぶ画面は、1人で画面全体を狙う
         menu.Run();
     }
@@ -81,6 +98,7 @@ public class PlayerCountMenu : MonoBehaviour
             DrawDividers();
             return;
         }
+        if (online) return;
         float unit = Screen.height / 10f;
         var title = new GUIStyle(GUI.skin.label)
         {

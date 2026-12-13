@@ -6,9 +6,9 @@ using System.IO;
 public enum OnlineRole : byte { Hand, VR }
 
 /// <summary>入室を断った理由。</summary>
-public enum RejectReason : byte { Version, NoVR, VRTaken, Full, BadRequest }
+public enum RejectReason : byte { Version, NoVR, VRTaken, Full, BadRequest, Playing }
 
-public enum MessageType : byte { Join, Welcome, Reject, RoomState, Ping, Pong }
+public enum MessageType : byte { Join, Welcome, Reject, RoomState, Ping, Pong, Start, HandState, VRState }
 
 /// <summary>部屋にいる1人。</summary>
 public struct OnlinePlayer
@@ -22,7 +22,7 @@ public struct OnlinePlayer
 public static class Messages
 {
     /// <summary>メッセージの形を変えたら1増やす。違う版どうしはつながらない。</summary>
-    public const int Version = 1;
+    public const int Version = 2;
 
     public const int MaxHands = 4;       // 手側のプレイヤーIDは0〜3
     public const byte VRPlayerId = 4;
@@ -72,6 +72,11 @@ public static class Messages
     });
 
     public static byte[] Pong(double time) => Write(MessageType.Pong, w => w.Write(time));
+
+    /// <summary>試合を始める。</summary>
+    public static byte[] Start() => Write(MessageType.Start, w => { });
+    public static byte[] HandState(HandState state) => Write(MessageType.HandState, state.Write);
+    public static byte[] VRState(VRState state) => Write(MessageType.VRState, state.Write);
 
     static byte[] Write(MessageType type, Action<BinaryWriter> body)
     {

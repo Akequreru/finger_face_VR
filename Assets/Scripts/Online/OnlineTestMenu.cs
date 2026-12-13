@@ -7,31 +7,24 @@ using UnityEngine;
 
 /// <summary>
 /// 通信の動作確認の画面。部屋を作る・入るを試して、往復の時間を見る。
-/// 1つの画面で、左でホストを、右で参加する側を同時に動かせる。
+/// 1つの画面で、左でホストを、右で参加する側を同時に動かせる。「試合を始める」で、全員が試合の画面へ移る。
 /// </summary>
 public class OnlineTestMenu : MonoBehaviour
 {
-    OnlineHost host;
-    readonly List<OnlineClient> clients = new List<OnlineClient>();
+    OnlineSession session;
+    OnlineHost host => session.Host;
+    List<OnlineClient> clients => session.Clients;
     string address = "127.0.0.1";
     string error = "";
     int delay;
     static readonly int[] Delays = { 0, 100, 200, 300 };
 
-    void Update()
-    {
-        host?.Update();
-        foreach (var client in clients) client.Update();
-    }
-
-    void OnDestroy() => CloseAll();
+    void Awake() => session = OnlineSession.Ensure();
 
     void CloseAll()
     {
-        foreach (var client in clients) client.Dispose();
-        clients.Clear();
-        host?.Dispose();
-        host = null;
+        OnlineSession.Close();
+        session = OnlineSession.Ensure();
     }
 
     void Try(Action action)
@@ -65,14 +58,17 @@ public class OnlineTestMenu : MonoBehaviour
             {
                 int count = hands;
                 if (GUILayout.Button($"このPCの手側は{count}人", GUILayout.Height(40)))
-                    Try(() => host = new OnlineHost(UnityTransportLink.Host(), count));
+                    Try(() => session.Open(new OnlineHost(UnityTransportLink.Host(), count)));
             }
         }
         else
         {
             GUILayout.Label(host.HasVR ? "VRがつながっています。手側PCも入れます" : "VRを待っています(手側PCはまだ入れません)");
             GUILayout.Label($"アドレス: {LocalAddresses()}");
-            DrawPlayers(host.Players());
+            DrawPlayers(host.Players);
+            GUI.enabled = host.HasVR;
+            if (GUILayout.Button("試合を始める", GUILayout.Height(50))) host.StartMatch();
+            GUI.enabled = true;
         }
         GUILayout.Space(20);
         if (GUILayout.Button("全部やめる", GUILayout.Height(40))) CloseAll();
@@ -100,17 +96,15 @@ public class OnlineTestMenu : MonoBehaviour
             if (GUILayout.Button("抜ける", GUILayout.Width(70))) leaving = client;
             GUILayout.EndHorizontal();
         }
-        if (leaving != null)
-        {
-            leaving.Dispose();
-            clients.Remove(leaving);
-        }
+        if (leaving != null) session.Remove(leaving);
         var joined = clients.Find(c => c.State == OnlineClient.ClientState.Joined);
-        if (host == null && joined != null) DrawPlayers(joined.Players);
+        if (host != null || joined == null) return;
+        DrawPlayers(joined.Players);
+        GUILayout.Label("ホストが始めるのを待っています");
     }
 
     void Join(OnlineRole role, int hands) => Try(() =>
-        clients.Add(new OnlineClient(UnityTransportLink.Join(address, simulatedRoundTripMs: Delays[delay]), role, hands)));
+        session.Add(new OnlineClient(UnityTransportLink.Join(address, simulatedRoundTripMs: Delays[delay]), role, hands)));
 
     static void DrawPlayers(List<OnlinePlayer> players)
     {
@@ -131,6 +125,7 @@ public class OnlineTestMenu : MonoBehaviour
             RejectReason.NoVR => "まだVRがつながっていません",
             RejectReason.VRTaken => "VRはもういます",
             RejectReason.Full => "満員です",
+            RejectReason.Playing => "もう試合が始まっています",
             _ => "入れませんでした",
         },
     };

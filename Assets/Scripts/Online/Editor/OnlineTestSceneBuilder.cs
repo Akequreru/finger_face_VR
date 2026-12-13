@@ -5,7 +5,7 @@ using UnityEngine;
 /// <summary>通信の動作確認用のシーンを作り、ほかのPCで試すためのexeにする。メニュー: Tools/Online</summary>
 public static class OnlineTestSceneBuilder
 {
-    const string ScenePath = "Assets/Scenes/Test/OnlineTest.unity";
+    const string ScenePath = GameScenes.OnlineTest;
     const string ExePath = "Builds/OnlineTest/OnlineTest.exe";
 
     [MenuItem("Tools/Online/Create Online Test Scene")]
@@ -26,7 +26,7 @@ public static class OnlineTestSceneBuilder
     [MenuItem("Tools/Online/Build Online Test (Windows)")]
     public static void Build()
     {
-        var report = BuildPipeline.BuildPlayer(new[] { ScenePath }, ExePath, BuildTarget.StandaloneWindows64, BuildOptions.ShowBuiltPlayer);
+        var report = BuildPipeline.BuildPlayer(new[] { ScenePath, GameScenes.Daruma }, ExePath, BuildTarget.StandaloneWindows64, BuildOptions.ShowBuiltPlayer);
         Debug.Log($"{ExePath}: {report.summary.result}");
     }
 }
