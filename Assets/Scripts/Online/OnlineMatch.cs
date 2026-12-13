@@ -184,8 +184,8 @@ public class OnlineMatch : MonoBehaviour
     {
         var center = FindAnyObjectByType<FieldCenter>().transform.position;
         camera.cullingMask = ~(1 << PCVRControl.VROnlyLayer);
-        camera.transform.position = center + new Vector3(0f, 30f, -55f);
-        camera.transform.LookAt(center);
+        camera.transform.position = center + new Vector3(0f, 30f, -58f);
+        camera.transform.LookAt(center + new Vector3(0f, 0f, -28f)); // だるまから出撃位置まで、ちょうど入る
     }
 
     void OnDestroy()
