@@ -179,6 +179,13 @@ public class DisplayCharacter : MonoBehaviour
         Shot?.Invoke(bullet);
     }
 
+    /// <summary>ほかの端末の人が撃った弾を、見た目だけ出す。muzzleAtは、火花を出す所。</summary>
+    public void ShowShot(Vector3 origin, Vector3 direction, Vector3 muzzleAt)
+    {
+        Instantiate(bulletPrefab, origin, Quaternion.LookRotation(direction)).Launch(direction, null, harmless: true);
+        Instantiate(muzzleFlashPrefab, muzzleAt, Quaternion.identity);
+    }
+
     /// <summary>撃つ瞬間だけの軽い照準補正。近くに見えている敵の頭か体があれば、少し寄せる。</summary>
     Vector2 Assist(Vector2 aim)
     {

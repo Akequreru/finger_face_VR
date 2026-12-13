@@ -49,6 +49,13 @@ public class MatchJudge : MonoBehaviour
 
     void OnDestroy() => Time.timeScale = 1f;
 
+    OnlineMatch online; // オンラインなら、ここでは決めずに、ホストが決めたことを表示する
+
+    public float TimeLimit => timeLimit;
+    public void BeginOnline(OnlineMatch match) => online = match;
+
+    public void SetTime(float remaining, bool started) => (this.remaining, this.started) = (remaining, started);
+
     void Update()
     {
         if (IsOver)
@@ -56,6 +63,7 @@ public class MatchJudge : MonoBehaviour
             menu.Run();
             return;
         }
+        if (online != null) return;
         if (vr != null && vr.Hp <= 0)
         {
             Finish(HandSide, "VRを倒した！");
@@ -81,7 +89,7 @@ public class MatchJudge : MonoBehaviour
         if (remaining <= 0f) Finish(VRSide, "時間切れ");
     }
 
-    const string HandSide = "手の側の勝ち", VRSide = "だるまの勝ち";
+    public const string HandSide = "手の側の勝ち", VRSide = "だるまの勝ち";
 
     static bool AllEliminated()
     {
@@ -89,7 +97,8 @@ public class MatchJudge : MonoBehaviour
         return lives.Length > 0 && System.Array.TrueForAll(lives, l => l.IsEliminated);
     }
 
-    void Finish(string winner, string reason)
+    /// <summary>勝敗を決めて、結果の画面を出す。</summary>
+    public void Finish(string winner, string reason)
     {
         this.winner = winner;
         result = reason;
@@ -127,8 +136,13 @@ public class MatchJudge : MonoBehaviour
         GUI.Label(new Rect(0, Screen.height * 0.52f, Screen.width, Screen.height * 0.1f), result, style);
 
         menu.Begin(ShotMenu.Aim());
-        menu.Button(new Rect(0.2f, 0.12f, 0.28f, 0.16f), "もう一度", GameScenes.Reload);
-        menu.Button(new Rect(0.52f, 0.12f, 0.28f, 0.16f), "タイトルへ", () => GameScenes.Load(GameScenes.Title));
+        Rect left = new Rect(0.2f, 0.12f, 0.28f, 0.16f), right = new Rect(0.52f, 0.12f, 0.28f, 0.16f);
+        if (online != null) online.DrawResultButtons(menu, left, right);
+        else
+        {
+            menu.Button(left, "もう一度", GameScenes.Reload);
+            menu.Button(right, "タイトルへ", () => GameScenes.Load(GameScenes.Title));
+        }
         menu.DrawAim();
     }
 }

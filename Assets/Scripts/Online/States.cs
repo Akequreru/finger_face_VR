@@ -21,9 +21,7 @@ public struct HandState
     {
         w.Write(Id);
         w.Write(Time);
-        w.Write(Position.x);
-        w.Write(Position.y);
-        w.Write(Position.z);
+        StateIO.Write(w, Position);
         w.Write(Yaw);
         StateIO.Write(w, Gun);
         w.Write(Height);
@@ -36,7 +34,7 @@ public struct HandState
         {
             Id = r.ReadByte(),
             Time = r.ReadDouble(),
-            Position = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle()),
+            Position = StateIO.ReadVector(r),
             Yaw = r.ReadSingle(),
             Gun = StateIO.ReadQuaternion(r),
             Height = r.ReadSingle(),
@@ -77,6 +75,15 @@ public struct VRState
 
 static class StateIO
 {
+    public static void Write(BinaryWriter w, Vector3 v)
+    {
+        w.Write(v.x);
+        w.Write(v.y);
+        w.Write(v.z);
+    }
+
+    public static Vector3 ReadVector(BinaryReader r) => new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+
     public static void Write(BinaryWriter w, Quaternion q)
     {
         w.Write(q.x);

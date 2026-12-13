@@ -18,6 +18,13 @@ public interface IOnlineRoom : IDisposable
     /// <summary>ほかの端末のVRの状態が届いた。</summary>
     event Action<VRState> VRReceived;
 
+    /// <summary>試合中の出来事が届いた。ホストには参加者からの報告が、参加者にはホストが決めたことが届く。</summary>
+    event Action<GameEvent> EventReceived;
+    /// <summary>試合の経過が届いた。ホストでは起きない。</summary>
+    event Action<MatchScore> ScoreReceived;
+
+    /// <summary>試合中の出来事を送る。参加者からはホストへ、ホストからは全員へ。</summary>
+    void SendEvent(GameEvent e);
     /// <summary>この端末の手側の状態を、ほかの全員に送る。</summary>
     void SendHand(HandState state);
     /// <summary>この端末のVRの状態を、ほかの全員に送る。</summary>

@@ -53,6 +53,12 @@ public class VRTarget : MonoBehaviour
     /// <summary>水平方向に動いている速さ（m/s、平滑化済み）</summary>
     public float Speed { get; private set; }
 
+    /// <summary>通信で届いた「動いているか」。あれば、速さを測る代わりに使う（届く位置はとびとびで、速さを正しく測れないため）</summary>
+    public bool? ReportedMoving { get; set; }
+
+    /// <summary>この相手だけ、見張りの猶予に足す秒数（通信の遅れの分）</summary>
+    public float ExtraGrace { get; set; }
+
     /// <summary>最後に ReportAction が呼ばれた時刻（撃つなど、移動以外の「動き」）</summary>
     public float LastActionTime { get; private set; } = float.NegativeInfinity;
 

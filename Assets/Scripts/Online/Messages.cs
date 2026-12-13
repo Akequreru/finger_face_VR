@@ -8,7 +8,7 @@ public enum OnlineRole : byte { Hand, VR }
 /// <summary>入室を断った理由。</summary>
 public enum RejectReason : byte { Version, NoVR, VRTaken, Full, BadRequest, Playing }
 
-public enum MessageType : byte { Join, Welcome, Reject, RoomState, Ping, Pong, Start, HandState, VRState }
+public enum MessageType : byte { Join, Welcome, Reject, RoomState, Ping, Pong, Start, HandState, VRState, GameEvent, Score }
 
 /// <summary>部屋にいる1人。</summary>
 public struct OnlinePlayer
@@ -22,7 +22,7 @@ public struct OnlinePlayer
 public static class Messages
 {
     /// <summary>メッセージの形を変えたら1増やす。違う版どうしはつながらない。</summary>
-    public const int Version = 2;
+    public const int Version = 3;
 
     public const int MaxHands = 4;       // 手側のプレイヤーIDは0〜3
     public const byte VRPlayerId = 4;
@@ -73,10 +73,19 @@ public static class Messages
 
     public static byte[] Pong(double time) => Write(MessageType.Pong, w => w.Write(time));
 
+    // 試合中のものには試合の番号(match)を付ける。前の試合のものが遅れて届いたら捨てる
     /// <summary>試合を始める。</summary>
-    public static byte[] Start() => Write(MessageType.Start, w => { });
-    public static byte[] HandState(HandState state) => Write(MessageType.HandState, state.Write);
-    public static byte[] VRState(VRState state) => Write(MessageType.VRState, state.Write);
+    public static byte[] Start(byte match) => Write(MessageType.Start, w => w.Write(match));
+    public static byte[] HandState(byte match, HandState state) => Write(MessageType.HandState, match, state.Write);
+    public static byte[] VRState(byte match, VRState state) => Write(MessageType.VRState, match, state.Write);
+    public static byte[] GameEvent(byte match, GameEvent e) => Write(MessageType.GameEvent, match, e.Write);
+    public static byte[] Score(byte match, MatchScore score) => Write(MessageType.Score, match, score.Write);
+
+    static byte[] Write(MessageType type, byte match, Action<BinaryWriter> body) => Write(type, w =>
+    {
+        w.Write(match);
+        body(w);
+    });
 
     static byte[] Write(MessageType type, Action<BinaryWriter> body)
     {

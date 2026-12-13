@@ -3,8 +3,8 @@ using System.Linq;
 using UnityEngine;
 
 /// <summary>
-/// オンラインの試合の画面。この端末の人の状態を送り、ほかの端末の人を表示する。
-/// 今は動きと振り向きが見えるところまで。撃たれる・残機・勝敗はまだ通信していない。
+/// オンラインの試合の画面。この端末の人の状態と、撃った・当たったなどの出来事を送り、届いたことを表示する。
+/// 出撃・残機・HP・勝敗は、ホストの中の審判(OnlineJudge)が決める。ホストの人も、同じように審判に知らせる。
 /// </summary>
 public class OnlineMatch : MonoBehaviour
 {
@@ -12,7 +12,7 @@ public class OnlineMatch : MonoBehaviour
     {
         new Color(0.2f, 0.45f, 0.9f), new Color(0.2f, 0.75f, 0.35f), new Color(0.95f, 0.45f, 0.7f), new Color(0.9f, 0.9f, 0.85f),
     };
-    const float HandInterval = 1f / 20f, VRInterval = 1f / 30f;
+    const float HandInterval = 1f / 20f, VRInterval = 1f / 30f, ScoreInterval = 1f;
 
     IOnlineRoom room;
     readonly List<(byte id, DisplayCharacter character)> hands = new List<(byte, DisplayCharacter)>(); // この端末の手側
@@ -20,7 +20,14 @@ public class OnlineMatch : MonoBehaviour
     DarumaTurnController vr;  // だるま。この端末がVRでなければ、届いた向きに合わせるだけ
     VRAttackController attack;
     readonly StateBuffer<VRState> vrStates = new StateBuffer<VRState>();
-    double nextSend;
+    double nextSend, nextScore;
+    OnlineJudge judge; // ホストだけ
+    ushort sentHp;
+    MatchJudge board;  // 残り時間と結果の表示
+    VRHealth health;
+    MatchScore shownScore;
+    Cover[] covers;    // どの端末でも同じ順番。出撃位置を番号で伝える
+    static double Now => Time.realtimeSinceStartupAsDouble;
 
     public bool IsVR { get; private set; }
     /// <summary>この端末の手側の人数。</summary>
@@ -31,13 +38,24 @@ public class OnlineMatch : MonoBehaviour
     {
         room = OnlineSession.Room;
         IsVR = room.Ids.Contains(Messages.VRPlayerId);
-        FindAnyObjectByType<MatchJudge>().enabled = false; // 1台の中だけで勝敗を決めてしまわないように
+        board = FindAnyObjectByType<MatchJudge>();
+        board.BeginOnline(this);
+        health = FindAnyObjectByType<VRHealth>();
+        health.ReportHit = () => Report(new GameEvent(GameEventType.HitVR, room.Ids[0]));
+        covers = FindObjectsByType<Cover>().OrderBy(c => c.name, System.StringComparer.Ordinal).ToArray();
         vr = FindAnyObjectByType<DarumaTurnController>();
         attack = vr.GetComponent<VRAttackController>();
 
         foreach (var player in room.Players)
-            if (player.Id != Messages.VRPlayerId && !room.Ids.Contains(player.Id))
-                remotes.Add(player.Id, RemoteHand.Create(player.Id, players[0], HandColors[player.Id], IsVR));
+        {
+            byte id = player.Id;
+            if (id == Messages.VRPlayerId || room.Ids.Contains(id)) continue;
+            var remote = RemoteHand.Create(id, players[0], HandColors[id]);
+            if (IsVR) remote.MakeTarget(HandColors[id], () => Report(new GameEvent(GameEventType.VRShot, id)),
+                () => Report(new GameEvent(GameEventType.VRSpotted, id)));
+            remotes.Add(id, remote);
+        }
+        if (room is OnlineHost) BeginJudge(players[0]);
 
         if (IsVR)
         {
@@ -49,14 +67,115 @@ public class OnlineMatch : MonoBehaviour
         {
             vr.gameObject.SetActive(false); // 画面も操作も要らない。だるまの姿(VRFigure)は、この向きに合わせて回る
             for (int i = 0; i < room.Ids.Length; i++)
-            {
-                players[i].GetComponent<VRTarget>().normalColor = HandColors[room.Ids[i]];
-                hands.Add((room.Ids[i], players[i].GetComponent<DisplayCharacter>()));
-            }
+                AddHand(room.Ids[i], players[i]);
             if (hands.Count == 0) Watch(menuCamera.GetComponent<Camera>());
         }
         room.HandReceived += OnHand;
         room.VRReceived += OnVR;
+        room.EventReceived += OnEvent;
+        room.ScoreReceived += ShowScore;
+    }
+
+    void AddHand(byte id, GameObject player)
+    {
+        player.GetComponent<VRTarget>().normalColor = HandColors[id];
+        player.GetComponent<DisplaySpawn>().Request = cover =>
+            Report(new GameEvent(GameEventType.SpawnRequest, id, (byte)System.Array.IndexOf(covers, cover)));
+        var character = player.GetComponent<DisplayCharacter>();
+        character.Shot += bullet => Report(new GameEvent(GameEventType.Shot, id)
+        {
+            Position = bullet.transform.position,
+            Direction = bullet.transform.forward,
+        });
+        hands.Add((id, character));
+    }
+
+    void BeginJudge(GameObject player)
+    {
+        var spawn = player.GetComponent<DisplaySpawn>();
+        var goal = FindAnyObjectByType<Goal>();
+        judge = new OnlineJudge(new OnlineJudge.Rules
+        {
+            Lives = player.GetComponent<DisplayLives>().MaxLives,
+            VRHp = health.MaxHp,
+            TimeLimit = board.TimeLimit,
+            Spots = covers.Select(spawn.PointBehind).ToArray(),
+            TakenRadius = spawn.TakenRadius,
+            IsGoal = goal.Contains,
+        }, HandIds());
+        judge.Decided += e =>
+        {
+            room.SendEvent(e);
+            Apply(e);
+        };
+    }
+
+    IEnumerable<byte> HandIds() => room.Players.Select(p => p.Id).Where(id => id != Messages.VRPlayerId);
+
+    /// <summary>この端末で起きたことを、審判に知らせる。</summary>
+    void Report(GameEvent e)
+    {
+        if (judge != null) judge.Handle(e, Now);
+        else room.SendEvent(e);
+    }
+
+    /// <summary>ホストには報告が、ほかの端末には決まったことが届く。</summary>
+    void OnEvent(GameEvent e)
+    {
+        if (judge != null) judge.Handle(e, Now);
+        else Apply(e);
+    }
+
+    /// <summary>審判が決めたことを、この端末に反映する。</summary>
+    void Apply(GameEvent e)
+    {
+        var mine = hands.Find(h => h.id == e.Id).character; // この端末の人でなければnull
+        switch (e.Type)
+        {
+            case GameEventType.Spawned when mine != null && e.Value < covers.Length:
+                mine.GetComponent<DisplaySpawn>().SpawnAt(covers[e.Value]);
+                break;
+            case GameEventType.Shot when mine == null && remotes.TryGetValue(e.Id, out var remote):
+                remote.Shoot(e.Position, e.Direction, hands.Select(h => h.character).ToArray());
+                break;
+            case GameEventType.Killed when mine != null:
+                mine.GetComponent<DisplayLives>().SetLives(e.Value);
+                break;
+            case GameEventType.Over:
+                Finish((OverReason)e.Value, e.Id);
+                break;
+        }
+    }
+
+    void Finish(OverReason reason, byte id)
+    {
+        (room as OnlineHost)?.EndMatch();
+        var (winner, text) = reason switch
+        {
+            OverReason.VRDown => (MatchJudge.HandSide, "VRを倒した！"),
+            OverReason.Goal => (MatchJudge.HandSide, HandIds().Count() > 1 ? $"{id + 1}Pがゴール！" : "ゴール！"),
+            OverReason.Eliminated => (MatchJudge.VRSide, "全員脱落"),
+            OverReason.TimeUp => (MatchJudge.VRSide, "時間切れ"),
+            _ => ("試合終了", "だるまの接続が切れました"),
+        };
+        if (reason == OverReason.VRDown) health.SetHp(0);
+        board.Finish(winner, text);
+    }
+
+    void ShowScore(MatchScore score)
+    {
+        shownScore = score;
+        board.SetTime(score.Remaining, score.Started);
+        health.SetHp(score.VRHp);
+    }
+
+    /// <summary>結果の画面のボタン。次の試合を始められるのはホストだけ。</summary>
+    public void DrawResultButtons(ShotMenu menu, Rect left, Rect right)
+    {
+        if (room is OnlineHost host && host.HasVR) menu.Button(left, "もう一度", host.StartMatch);
+        else ShotMenu.Label(left, !room.IsOpen ? "ホストとの接続が切れました"
+            : room is OnlineHost ? "VRを待っています" : "ホストが次を始めるのを\n待っています", 0.03f);
+        menu.Button(right, "部屋を出る", OnlineSession.Leave);
     }
 
     /// <summary>このPCに手側がいないときは、手側の後ろの上から全体を映す。</summary>
@@ -73,11 +192,14 @@ public class OnlineMatch : MonoBehaviour
         if (room == null) return;
         room.HandReceived -= OnHand;
         room.VRReceived -= OnVR;
+        room.EventReceived -= OnEvent;
+        room.ScoreReceived -= ShowScore;
     }
 
     void OnHand(HandState state)
     {
         if (remotes.TryGetValue(state.Id, out var remote)) remote.Receive(state);
+        judge?.Observe(state, Now);
     }
 
     void OnVR(VRState state) => vrStates.Add(state.Time, state, Time.realtimeSinceStartupAsDouble);
@@ -89,9 +211,35 @@ public class OnlineMatch : MonoBehaviour
             Destroy(remotes[id].gameObject);
             remotes.Remove(id);
         }
+        if (judge != null) Judge();
+        else if (!MatchJudge.IsOver && shownScore.Started) // 次が届くまでの間も、表示の残り時間を減らす
+        {
+            shownScore.Remaining = Mathf.Max(0f, shownScore.Remaining - Time.deltaTime);
+            board.SetTime(shownScore.Remaining, true);
+        }
+        if (IsVR)
+            foreach (var (id, remote) in remotes) remote.SetDelay((RoundTrip(id) + RoundTrip(Messages.VRPlayerId)) / 1000f);
         if (IsVR || vrStates.IsEmpty) return;
         var (from, to, rate) = vrStates.Sample(Time.realtimeSinceStartupAsDouble);
         vr.transform.rotation = Quaternion.Slerp(from.Head, to.Head, rate);
+    }
+
+    /// <summary>その人とホストの間の往復の時間(ミリ秒)。</summary>
+    int RoundTrip(byte id) => room.Players.Find(p => p.Id == id).RoundTripMs;
+
+    void Judge()
+    {
+        if (room is OnlineHost host && !judge.IsOver)
+        {
+            judge.KeepOnly(HandIds());
+            if (!host.HasVR) judge.VRLeft();
+            judge.Tick(Time.deltaTime);
+            ShowScore(judge.Score);
+            if (Now < nextScore && judge.Score.VRHp == sentHp) return;
+            nextScore = Now + ScoreInterval;
+            sentHp = judge.Score.VRHp;
+            host.SendScore(judge.Score);
+        }
     }
 
     // キャラが動き終わってから送る
@@ -106,7 +254,8 @@ public class OnlineMatch : MonoBehaviour
             return;
         }
         foreach (var (id, character) in hands)
-            room.SendHand(new HandState
+        {
+            var state = new HandState
             {
                 Id = id,
                 Time = now,
@@ -117,15 +266,19 @@ public class OnlineMatch : MonoBehaviour
                 Alive = character.IsAlive,
                 Moving = character.IsMoving,
                 Concealed = character.IsConcealed,
-            });
+            };
+            room.SendHand(state);
+            judge?.Observe(state, now);
+        }
     }
 
     void OnGUI()
     {
         if (ConfigMenu.IsOpen) return;
         GUI.depth = -3;
+        if (MatchJudge.IsOver) return;
         // VR役は下に弾の表示が、手側は上にボタンや見出しがあるので、空いている方に出す
-        ShotMenu.Label(new Rect(0.15f, IsVR ? 0.94f : 0f, 0.7f, 0.05f), Status(), 0.03f);
+        ShotMenu.Label(new Rect(0.15f, IsVR ? 0.89f : 0f, 0.7f, 0.05f), Status(), 0.03f);
     }
 
     string Status()

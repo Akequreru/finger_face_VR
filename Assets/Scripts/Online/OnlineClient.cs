@@ -18,6 +18,9 @@ public class OnlineClient : IOnlineRoom
     public event Action Started;
     public event Action<HandState> HandReceived;
     public event Action<VRState> VRReceived;
+    public event Action<GameEvent> EventReceived;
+    public event Action<MatchScore> ScoreReceived;
+    byte match;
 
     public bool IsOpen => State != ClientState.Closed;
     public ClientState State { get; private set; } = ClientState.Connecting;
@@ -48,12 +51,13 @@ public class OnlineClient : IOnlineRoom
         transport.Send(host, Messages.Ping(now, (ushort)Mathf.Min(RoundTripMs, ushort.MaxValue)), reliable: false);
     }
 
-    public void SendHand(HandState state) => Send(Messages.HandState(state));
-    public void SendVR(VRState state) => Send(Messages.VRState(state));
+    public void SendHand(HandState state) => Send(Messages.HandState(match, state), reliable: false);
+    public void SendVR(VRState state) => Send(Messages.VRState(match, state), reliable: false);
+    public void SendEvent(GameEvent e) => Send(Messages.GameEvent(match, e), reliable: true);
 
-    void Send(byte[] message)
+    void Send(byte[] message, bool reliable)
     {
-        if (State == ClientState.Joined) transport.Send(host, message, reliable: false);
+        if (State == ClientState.Joined) transport.Send(host, message, reliable);
     }
 
     void OnConnected(int connection)
@@ -78,13 +82,20 @@ public class OnlineClient : IOnlineRoom
                 Players = Messages.ReadRoomState(reader);
                 break;
             case MessageType.Start:
+                match = reader.ReadByte();
                 Started?.Invoke();
                 break;
             case MessageType.HandState:
-                HandReceived?.Invoke(HandState.Read(reader));
+                if (reader.ReadByte() == match) HandReceived?.Invoke(HandState.Read(reader));
                 break;
             case MessageType.VRState:
-                VRReceived?.Invoke(VRState.Read(reader));
+                if (reader.ReadByte() == match) VRReceived?.Invoke(VRState.Read(reader));
+                break;
+            case MessageType.GameEvent:
+                if (reader.ReadByte() == match) EventReceived?.Invoke(GameEvent.Read(reader));
+                break;
+            case MessageType.Score:
+                if (reader.ReadByte() == match) ScoreReceived?.Invoke(MatchScore.Read(reader));
                 break;
             case MessageType.Pong:
                 float measured = (float)(Time.realtimeSinceStartupAsDouble - reader.ReadDouble());

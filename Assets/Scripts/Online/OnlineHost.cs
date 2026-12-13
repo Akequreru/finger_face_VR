@@ -24,11 +24,14 @@ public class OnlineHost : IOnlineRoom
     public event Action Started;
     public event Action<HandState> HandReceived;
     public event Action<VRState> VRReceived;
+    public event Action<GameEvent> EventReceived;
+    public event Action<MatchScore> ScoreReceived { add { } remove { } } // 経過は自分で決める
 
     /// <summary>このPCの手側のプレイヤーID。</summary>
     public byte[] Ids { get; }
     public bool IsOpen => true;
-    bool playing; // 始まったら、もう入れない
+    bool playing; // 試合中は、新しく入れない
+    byte match;
     public bool HasVR => members.Values.Any(m => m.ids.Contains(Messages.VRPlayerId));
 
     public OnlineHost(ITransport transport, int localHands)
@@ -58,18 +61,24 @@ public class OnlineHost : IOnlineRoom
         }
     }
 
-    /// <summary>全員で試合を始める。VRがいなければ何もしない。</summary>
+    /// <summary>全員で試合を始める。もう一度遊ぶときも使う。VRがいなければ何もしない。</summary>
     public void StartMatch()
     {
         if (playing || !HasVR) return;
         playing = true;
+        match++;
         SendRoomState(); // 始まる時点の顔ぶれを、先に知らせる
-        SendToAll(Messages.Start(), reliable: true);
+        SendToAll(Messages.Start(match), reliable: true);
         Started?.Invoke();
     }
 
-    public void SendHand(HandState state) => SendToAll(Messages.HandState(state), reliable: false);
-    public void SendVR(VRState state) => SendToAll(Messages.VRState(state), reliable: false);
+    /// <summary>勝敗が決まった。次の試合までの間は、新しく入れる。</summary>
+    public void EndMatch() => playing = false;
+
+    public void SendHand(HandState state) => SendToAll(Messages.HandState(match, state), reliable: false);
+    public void SendVR(VRState state) => SendToAll(Messages.VRState(match, state), reliable: false);
+    public void SendEvent(GameEvent e) => SendToAll(Messages.GameEvent(match, e), reliable: true);
+    public void SendScore(MatchScore score) => SendToAll(Messages.Score(match, score), reliable: true);
 
     void SendToAll(byte[] message, bool reliable, int except = 0)
     {
@@ -87,19 +96,26 @@ public class OnlineHost : IOnlineRoom
             member.roundTripMs = reader.ReadUInt16();
             transport.Send(connection, Messages.Pong(time), reliable: false);
         }
-        else if (type == MessageType.HandState && joined)
+        else if (!joined || reader.ReadByte() != match) return; // ここから先は試合中のもの
+        else if (type == MessageType.HandState)
         {
             var state = HandState.Read(reader);
             if (state.Id == Messages.VRPlayerId || !member.ids.Contains(state.Id)) return; // ほかの人のふりはできない
             SendToAll(data, reliable: false, except: connection);
             HandReceived?.Invoke(state);
         }
-        else if (type == MessageType.VRState && joined)
+        else if (type == MessageType.VRState)
         {
             var state = VRState.Read(reader);
             if (!member.ids.Contains(Messages.VRPlayerId)) return;
             SendToAll(data, reliable: false, except: connection);
             VRReceived?.Invoke(state);
+        }
+        else if (type == MessageType.GameEvent)
+        {
+            var e = GameEvent.Read(reader);
+            if (e.IsFromHost || !member.ids.Contains(e.IsFromVR ? Messages.VRPlayerId : e.Id)) return;
+            EventReceived?.Invoke(e);
         }
     });
 

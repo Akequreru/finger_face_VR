@@ -13,8 +13,16 @@ public class VRHealth : MonoBehaviour
 
     void Awake() => Hp = maxHp;
 
+    /// <summary>オンラインで、当たったことをホストに知らせる。HPを減らすのはホスト。</summary>
+    public System.Action ReportHit { private get; set; }
+
     public void Hit()
     {
-        if (Hp > 0 && !MatchJudge.IsOver) Hp--;
+        if (Hp <= 0 || MatchJudge.IsOver) return;
+        if (ReportHit != null) ReportHit();
+        else Hp--;
     }
+
+    /// <summary>ホストが決めた値に合わせる。</summary>
+    public void SetHp(int hp) => Hp = hp;
 }

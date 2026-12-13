@@ -47,8 +47,8 @@ public class OnlineSession : MonoBehaviour
     void Enter(IOnlineRoom started)
     {
         // 1台でホストと参加者を両方動かしているときは、ホストとして遊ぶ
-        if (room != null || (Host != null && started != Host)) return;
-        room = started;
+        if (Host != null && started != Host) return;
+        room = started; // もう一度遊ぶときも、シーンを読み込み直して始める
         GameScenes.Load(GameScenes.Daruma);
     }
 
