@@ -4,10 +4,11 @@ using System.Linq;
 using Unity.Collections;
 using Unity.Networking.Transport;
 using Unity.Networking.Transport.Error;
+using Unity.Networking.Transport.Relay;
 using Unity.Networking.Transport.Utilities;
 using UnityEngine;
 
-/// <summary>Unity Transportを使った通信。今は、同じネットワークの相手に直接つなぐ。</summary>
+/// <summary>Unity Transportを使った通信。同じネットワークの相手には直接、離れた相手にはUnity Relayを通してつなぐ。</summary>
 public class UnityTransportLink : ITransport
 {
     public const ushort DefaultPort = 7777;
@@ -36,10 +37,27 @@ public class UnityTransportLink : ITransport
     public static UnityTransportLink Host(ushort port = DefaultPort)
     {
         var link = new UnityTransportLink(true, 0);
-        if (link.driver.Bind(NetworkEndpoint.AnyIpv4.WithPort(port)) == 0 && link.driver.Listen() == 0) return link;
-        link.Dispose();
-        throw new InvalidOperationException($"ポート{port}を開けません");
+        link.Listen(NetworkEndpoint.AnyIpv4.WithPort(port), $"ポート{port}を開けません");
+        return link;
     }
+
+    /// <summary>中継サーバーに取った場所で、相手を待ち受ける。</summary>
+    public static UnityTransportLink HostRelay(RelayServerData relay)
+    {
+        var link = new UnityTransportLink(true, 0, relay);
+        link.Listen(NetworkEndpoint.AnyIpv4, "中継サーバーにつなげません");
+        return link;
+    }
+
+    void Listen(NetworkEndpoint endpoint, string error)
+    {
+        if (driver.Bind(endpoint) == 0 && driver.Listen() == 0) return;
+        Dispose();
+        throw new InvalidOperationException(error);
+    }
+
+    /// <summary>中継サーバーの場所を失った。元には戻らないので、取り直す。</summary>
+    public bool IsRelayLost => driver.IsCreated && driver.GetRelayConnectionStatus() == RelayConnectionStatus.AllocationInvalid;
 
     /// <summary>
     /// ホストにつなぎ始める。つながればConnected、だめならDisconnectedが起きる。
@@ -54,7 +72,15 @@ public class UnityTransportLink : ITransport
         return link;
     }
 
-    UnityTransportLink(bool listening, int simulatedRoundTripMs)
+    /// <summary>中継サーバーを通して、ホストにつなぎ始める。</summary>
+    public static UnityTransportLink JoinRelay(RelayServerData relay, int simulatedRoundTripMs = 0)
+    {
+        var link = new UnityTransportLink(false, simulatedRoundTripMs, relay);
+        link.Add(link.driver.Connect(relay.Endpoint));
+        return link;
+    }
+
+    UnityTransportLink(bool listening, int simulatedRoundTripMs, RelayServerData? relay = null)
     {
         this.listening = listening;
         var settings = new NetworkSettings(Allocator.Temp);
@@ -63,6 +89,7 @@ public class UnityTransportLink : ITransport
         settings.WithSimulatorStageParameters(maxPacketCount: 256,
             mode: simulatedRoundTripMs > 0 ? ApplyMode.AllPackets : ApplyMode.Off,
             packetDelayMs: simulatedRoundTripMs / 2);
+        if (relay is { } data) settings.WithRelayParameters(ref data);
         driver = NetworkDriver.Create(settings);
         // 組み合わせと順番は、ホストと参加する側で同じでなければならない
         reliable = driver.CreatePipeline(typeof(ReliableSequencedPipelineStage), typeof(SimulatorPipelineStage));
@@ -135,7 +162,15 @@ public class UnityTransportLink : ITransport
             // イベントの中で、切断や終了をされることがある
             while (driver.IsCreated && peers.TryGetValue(id, out var peer) && Handle(id, peer)) { }
             if (!driver.IsCreated) return;
-            if (peers.TryGetValue(id, out var rest)) SendWaiting(rest);
+            if (!peers.TryGetValue(id, out var rest)) continue;
+            // 長く止まった後は、切れた知らせが届かないまま、その場所が次の人に使われることがある
+            if (driver.GetConnectionState(rest.connection) != NetworkConnection.State.Disconnected) SendWaiting(rest);
+            else
+            {
+                peers.Remove(id);
+                Disconnected?.Invoke(id);
+                if (!driver.IsCreated) return;
+            }
         }
         driver.ScheduleFlushSend().Complete();
     }

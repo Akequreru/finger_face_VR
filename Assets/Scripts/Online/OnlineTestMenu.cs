@@ -15,6 +15,8 @@ public class OnlineTestMenu : MonoBehaviour
     OnlineHost host => session.Host;
     List<OnlineClient> clients => session.Clients;
     string address = "127.0.0.1";
+    static string code = ""; // 試合から戻ってきても、打ち直さなくてよいように
+    bool joining; // 部屋コードの部屋を調べている
     string error = "";
     int delay;
     static readonly int[] Delays = { 0, 100, 200, 300 };
@@ -74,13 +76,14 @@ public class OnlineTestMenu : MonoBehaviour
             {
                 int count = hands;
                 if (GUILayout.Button($"このPCの手側は{count}人", GUILayout.Height(40)))
-                    Try(() => session.Open(new OnlineHost(UnityTransportLink.Host(), count)));
+                    Try(() => session.Open(count));
             }
         }
         else
         {
             GUILayout.Label(host.HasVR ? "VRがつながっています。手側PCも入れます" : "VRを待っています(手側PCはまだ入れません)");
             GUILayout.Label($"アドレス: {LocalAddresses()}");
+            if (host.HasVR) DrawCode(session.Relay);
             DrawPlayers(host.Players);
             GUI.enabled = host.HasVR;
             if (GUILayout.Button("試合を始める", GUILayout.Height(50))) host.StartMatch();
@@ -91,10 +94,38 @@ public class OnlineTestMenu : MonoBehaviour
         if (error != "") GUILayout.Label(error);
     }
 
+    /// <summary>離れた場所の人に伝える部屋コード。</summary>
+    static void DrawCode(RelayEntrance relay)
+    {
+        GUILayout.BeginHorizontal();
+        if (relay.Error != null)
+        {
+            GUILayout.Label($"部屋コードを取れませんでした(同じWi-Fiなら遊べます)\n{relay.Error}");
+            if (GUILayout.Button("やり直す", GUILayout.Width(80), GUILayout.Height(30))) relay.Retry();
+        }
+        else if (relay.Code == null) GUILayout.Label("部屋コードを取っています…");
+        else
+        {
+            GUILayout.Label($"部屋コード: {relay.Code}", new GUIStyle(GUI.skin.label) { fontSize = 24 });
+            if (GUILayout.Button("コピー", GUILayout.Width(80), GUILayout.Height(30))) GUIUtility.systemCopyBuffer = relay.Code;
+        }
+        GUILayout.EndHorizontal();
+    }
+
     void DrawClients()
     {
         GUILayout.Label("■ 部屋に入る");
-        GUILayout.Label("ホストのアドレス");
+        GUILayout.Label("離れた場所から: 部屋コード");
+        GUI.enabled = !joining;
+        code = GUILayout.TextField(code, GUILayout.Height(30));
+        GUILayout.BeginHorizontal();
+        for (int hands = 1; hands <= Messages.MaxHandsPerPC; hands++)
+            if (GUILayout.Button($"コードで入る(手側{hands}人)", GUILayout.Height(40))) JoinByCode(hands);
+        GUILayout.EndHorizontal();
+        GUI.enabled = true;
+        if (joining) GUILayout.Label("部屋を探しています…");
+        GUILayout.Space(15);
+        GUILayout.Label("同じWi-Fiから: ホストのアドレス");
         address = GUILayout.TextField(address, GUILayout.Height(30));
         foreach (var room in finder.Rooms)
             if (GUILayout.Button($"見つかった部屋: {room.Name} ({room.Address})", GUILayout.Height(25))) address = room.Address;
@@ -123,6 +154,21 @@ public class OnlineTestMenu : MonoBehaviour
 
     void Join(OnlineRole role, int hands) => Try(() =>
         session.Add(new OnlineClient(UnityTransportLink.Join(address, simulatedRoundTripMs: Delays[delay]), role, hands)));
+
+    async void JoinByCode(int hands)
+    {
+        error = "";
+        joining = true;
+        var room = session;
+        try
+        {
+            var link = await RelayRoom.Join(code, Delays[delay]);
+            if (room == null) link.Dispose(); // 待っている間にやめた
+            else room.Add(new OnlineClient(link, OnlineRole.Hand, hands));
+        }
+        catch (InvalidOperationException e) { error = e.Message; }
+        finally { joining = false; }
+    }
 
     static void DrawPlayers(List<OnlinePlayer> players)
     {
