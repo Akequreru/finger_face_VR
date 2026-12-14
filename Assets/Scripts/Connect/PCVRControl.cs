@@ -43,6 +43,7 @@ public class PCVRControl : MonoBehaviour
         var area = new Rect(inset.x * Screen.width, (1f - inset.y - inset.height) * Screen.height,
             inset.width * Screen.width, inset.height * Screen.height);
         float line = Screen.height / 32f;
+        if (whole) area.y = Screen.height; // 上に余地がないので、画面の下に出す
         var style = new GUIStyle(GUI.skin.box)
         {
             alignment = TextAnchor.MiddleCenter,
@@ -64,6 +65,15 @@ public class PCVRControl : MonoBehaviour
         GUI.Box(new Rect(area.x, area.y - line, area.width, line), next, style);
     }
 
+    /// <summary>小窓にせず、画面全体をVRの画面にする。オンラインで、このPCがVR役のとき。</summary>
+    public void UseWholeScreen()
+    {
+        inset = new Rect(0f, 0f, 1f, 1f);
+        whole = true;
+        ShowInset(true);
+    }
+    bool whole;
+
     void ShowInset(bool shown)
     {
         view.targetDisplay = shown ? 0 : 1;
@@ -77,7 +87,7 @@ public class PCVRControl : MonoBehaviour
         if (keyboard != null)
         {
             if (keyboard.tKey.wasPressedThisFrame) yaw += 180f;
-            if (keyboard.vKey.wasPressedThisFrame) ShowInset(view.targetDisplay != 0);
+            if (!whole && keyboard.vKey.wasPressedThisFrame) ShowInset(view.targetDisplay != 0);
         }
         var mouse = Mouse.current;
         if (mouse != null && mouse.rightButton.isPressed)

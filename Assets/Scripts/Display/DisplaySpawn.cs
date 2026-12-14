@@ -47,7 +47,12 @@ public class DisplaySpawn : MonoBehaviour
     Vector3 forward; // 手の側が攻めていく向き。上から見た画面の上になる
     Vector3 center;  // 扇の中心
     Material normal, selected, taken;
-    readonly List<(Vector3 point, Renderer marker)> spots = new List<(Vector3, Renderer)>();
+    readonly List<(Vector3 point, Renderer marker, Cover cover)> spots = new List<(Vector3, Renderer, Cover)>();
+
+    public float TakenRadius => takenRadius;
+    /// <summary>オンラインで、ホストに出撃を頼む。空いていれば、ホストからSpawnAtが届く。</summary>
+    public System.Action<Cover> Request { private get; set; }
+    float nextRequest;
 
     void Awake()
     {
@@ -67,7 +72,7 @@ public class DisplaySpawn : MonoBehaviour
     /// <summary>マーカーは自分の上からの画面にだけ映す(2人のとき、相手の画面に出ないように)。</summary>
     void ShowOwnMarkersOnly(ScriptableRenderContext context, Camera camera)
     {
-        foreach (var (_, marker) in spots) marker.forceRenderingOff = camera != overhead;
+        foreach (var (_, marker, _) in spots) marker.forceRenderingOff = camera != overhead;
     }
 
     /// <summary>キャラを消して、出る場所を選ぶ画面にする。すぐ選べて、制限時間はない。</summary>
@@ -92,14 +97,20 @@ public class DisplaySpawn : MonoBehaviour
         foreach (var cover in covers)
         {
             if (DistanceFromCenter(cover) < rearmost - rowDepth) continue;
-            // 中心から見て、遮蔽物の向こう側
-            var point = cover.HidePoint(Flat(center - cover.Bounds.center), standoff);
-            point.y = transform.position.y;
+            var point = PointBehind(cover);
             var marker = MakeMarker(point);
             marker.enabled = wait <= 0f; // 待っている間は見せない
-            spots.Add((point, marker));
+            spots.Add((point, marker, cover));
         }
         ShowOverhead(covers);
+    }
+
+    /// <summary>その遮蔽物から出撃する位置。中心から見て、遮蔽物の向こう側。</summary>
+    public Vector3 PointBehind(Cover cover)
+    {
+        var point = cover.HidePoint(Flat(FindCenter() - cover.Bounds.center), standoff);
+        point.y = transform.position.y;
+        return point;
     }
 
     /// <summary>キャラを消して、もう出られない画面にする。</summary>
@@ -114,7 +125,7 @@ public class DisplaySpawn : MonoBehaviour
 
     void ClearMarkers()
     {
-        foreach (var (_, marker) in spots) Destroy(marker.gameObject);
+        foreach (var (_, marker, _) in spots) Destroy(marker.gameObject);
         spots.Clear();
     }
 
@@ -132,12 +143,23 @@ public class DisplaySpawn : MonoBehaviour
     {
         if (!IsSelecting || IsWaiting) return;
         int index = Pick(viewportPoint);
-        if (index >= 0) SpawnAt(index);
+        if (index >= 0) Choose(index);
     }
 
-    void SpawnAt(int index)
+    void Choose(int index)
     {
-        var point = spots[index].point;
+        if (Request == null) SpawnAt(spots[index].cover);
+        else if (Time.time >= nextRequest) // 返事を待つ間に、何度も頼まない
+        {
+            nextRequest = Time.time + 0.5f;
+            Request(spots[index].cover);
+        }
+    }
+
+    /// <summary>その遮蔽物の裏に出る。</summary>
+    public void SpawnAt(Cover cover)
+    {
+        var point = PointBehind(cover);
         var facing = Quaternion.LookRotation(Flat(center - point));
 
         ClearMarkers();
@@ -163,13 +185,15 @@ public class DisplaySpawn : MonoBehaviour
         foreach (var other in FindObjectsByType<DisplayCharacter>())
             if (other != character && other.IsAlive && Flat(other.transform.position - point).magnitude < takenRadius)
                 return true;
+        foreach (var other in FindObjectsByType<RemoteHand>())
+            if (other.IsAlive && Flat(other.transform.position - point).magnitude < takenRadius) return true;
         return false;
     }
 
     /// <summary>手が映っていなくても、埋まった場所はすぐ赤くし、空いたら戻す。</summary>
     void UpdateMarkers()
     {
-        foreach (var (point, marker) in spots)
+        foreach (var (point, marker, _) in spots)
         {
             marker.enabled = true;
             if (IsTaken(point)) marker.sharedMaterial = taken;
@@ -182,7 +206,7 @@ public class DisplaySpawn : MonoBehaviour
         var free = new List<int>();
         for (int i = 0; i < spots.Count; i++)
             if (!IsTaken(spots[i].point)) free.Add(i);
-        if (free.Count > 0) SpawnAt(free[Random.Range(0, free.Count)]); // 全部埋まっていたら、空くまで待つ
+        if (free.Count > 0) Choose(free[Random.Range(0, free.Count)]); // 全部埋まっていたら、空くまで待つ
     }
 
     /// <summary>画面上で一番近い、空いているマーカー。pickRadiusより遠ければ-1。</summary>
@@ -237,7 +261,7 @@ public class DisplaySpawn : MonoBehaviour
             Include(cover.Bounds.min);
             Include(cover.Bounds.max);
         }
-        foreach (var (point, _) in spots) Include(point);
+        foreach (var (point, _, _) in spots) Include(point);
 
         var position = rotation * ((min + max) / 2f);
         position.y = 30f;
@@ -250,7 +274,7 @@ public class DisplaySpawn : MonoBehaviour
     void Update()
     {
         var keyboard = Keyboard.current;
-        if (keyboard != null && keyboard.kKey.wasPressedThisFrame) BeginSelection();
+        if (keyboard != null && !OnlineSession.InMatch && keyboard.kKey.wasPressedThisFrame) BeginSelection();
 
         if (!IsSelecting || eliminated || IsWaiting) return;
         UpdateMarkers();

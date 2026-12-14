@@ -12,6 +12,7 @@ public class DisplayLives : MonoBehaviour
     [Tooltip("撃たれたことを画面に出す秒数")]
     [SerializeField] float hitMessageSeconds = 1.5f;
 
+    public int MaxLives => maxLives;
     public int Lives { get; private set; }
     public bool IsEliminated => Lives <= 0;
 
@@ -32,7 +33,14 @@ public class DisplayLives : MonoBehaviour
     public void Hit()
     {
         if (!character.IsAlive || IsEliminated || MatchJudge.IsOver) return;
-        Lives--;
+        if (OnlineSession.InMatch) return; // 残機を減らすのはホスト。SetLivesで届く
+        SetLives(Lives - 1);
+    }
+
+    /// <summary>撃たれて、残機がlivesになった。</summary>
+    public void SetLives(int lives)
+    {
+        Lives = lives;
         hitTime = Time.time;
         if (IsEliminated) spawn.ShowEliminated();
         else spawn.BeginRespawn();

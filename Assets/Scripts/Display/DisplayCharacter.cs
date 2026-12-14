@@ -87,18 +87,19 @@ public class DisplayCharacter : MonoBehaviour
     Vector3? center;  // 扇の中心。あれば常にそこを向き、左右はその周りを回る
     Vector3? dodge;   // 遮蔽物をよけている間の、ずれる向き
     float crouch; // 0=立っている、1=しゃがんでいる
-    readonly List<(Transform part, Vector3 position, Vector3 scale)> parts = new List<(Transform, Vector3, Vector3)>();
+    BodyPose pose;
     CapsuleCollider hitbox;
-    Vector3 hitboxCenter;
-    float hitboxHeight;
+
+    /// <summary>今の背の高さ。立っているときを1とした比率。</summary>
+    public float Height => Mathf.Lerp(1f, crouchHeight, crouch);
+    public Quaternion GunRotation => gun.rotation;
 
     void Awake()
     {
         gunRest = gun.localPosition;
         fireSound = GunSound.AddSource(gameObject, "gun_fire");
-        foreach (Transform child in transform) parts.Add((child, child.localPosition, child.localScale));
+        pose = new BodyPose(transform);
         hitbox = GetComponent<CapsuleCollider>();
-        if (hitbox != null) (hitboxCenter, hitboxHeight) = (hitbox.center, hitbox.height);
     }
 
     void Start()
@@ -176,6 +177,13 @@ public class DisplayCharacter : MonoBehaviour
         recoil = 1f;
         fireSound.PlayOneShot(fireSound.clip); // 連射しても前の音を切らない
         Shot?.Invoke(bullet);
+    }
+
+    /// <summary>ほかの端末の人が撃った弾を、見た目だけ出す。muzzleAtは、火花を出す所。</summary>
+    public void ShowShot(Vector3 origin, Vector3 direction, Vector3 muzzleAt)
+    {
+        Instantiate(bulletPrefab, origin, Quaternion.LookRotation(direction)).Launch(direction, null, harmless: true);
+        Instantiate(muzzleFlashPrefab, muzzleAt, Quaternion.identity);
     }
 
     /// <summary>撃つ瞬間だけの軽い照準補正。近くに見えている敵の頭か体があれば、少し寄せる。</summary>
@@ -449,7 +457,7 @@ public class DisplayCharacter : MonoBehaviour
         recoil = Mathf.MoveTowards(recoil, 0f, Time.deltaTime / recoilRecoverSeconds);
         Crouch();
         var turn = Quaternion.Euler(0f, pan, 0f);
-        gun.localPosition = turn * (Lowered(gunRest) + Vector3.back * (recoilDistance * recoil));
+        gun.localPosition = turn * (BodyPose.Lowered(gunRest, Height) + Vector3.back * (recoilDistance * recoil));
         var eye = eyeCamera.transform; // 位置はCrouchが毎コマ戻すので、ここで回した位置にする
         eye.localPosition = turn * eye.localPosition;
         eye.localRotation = turn;
@@ -496,17 +504,6 @@ public class DisplayCharacter : MonoBehaviour
     void Crouch()
     {
         crouch = Mathf.MoveTowards(crouch, IsHiding ? 1f : 0f, Time.deltaTime / crouchSeconds);
-        float height = Mathf.Lerp(1f, crouchHeight, crouch);
-        foreach (var (part, position, scale) in parts)
-        {
-            part.localPosition = Lowered(position);
-            if (part.name == "Body") part.localScale = new Vector3(scale.x, scale.y * height, scale.z);
-        }
-        if (hitbox == null) return;
-        hitbox.center = Lowered(hitboxCenter);
-        hitbox.height = hitboxHeight * height;
+        pose.Apply(Height);
     }
-
-    Vector3 Lowered(Vector3 position) =>
-        new Vector3(position.x, position.y * Mathf.Lerp(1f, crouchHeight, crouch), position.z);
 }
