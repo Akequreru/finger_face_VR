@@ -9,6 +9,7 @@ Windowsではマウスのサイドボタンも使える: 戻る=撃ったつも�
 """
 import argparse
 import json
+import os
 import random
 import socket
 import sys
@@ -494,6 +495,27 @@ class Player:
         self.recorder.stop()
 
 
+def process_alive(pid):
+    """プロセスがまだ動いているか。"""
+    if sys.platform == "win32":
+        import ctypes
+        kernel32 = ctypes.windll.kernel32
+        handle = kernel32.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        if not handle:
+            return False
+        try:
+            return kernel32.WaitForSingleObject(handle, 0) == 0x102  # WAIT_TIMEOUT
+        finally:
+            kernel32.CloseHandle(handle)
+    try:
+        os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+
+
 def make_players(count, args):
     players = [Player(i, count, args) for i in range(count)]
     for p in players:
@@ -516,7 +538,14 @@ def main():
                         help="2なら映像を左右に分けて、2人の手を認識する")
     parser.add_argument("--hd", action="store_true",
                         help="1280x720で撮る。2人で手が小さく映るとき用(コマ数が落ちないか画面のfpsで確かめる)")
+    parser.add_argument("--parent-pid", type=int,
+                        help="Unityから起動されたとき用。このプロセスが終わったら終了し、出力はauto_run.logに書く")
     args = parser.parse_args()
+
+    if args.parent_pid:
+        log = open(HERE / "auto_run.log", "w", encoding="utf-8", buffering=1)
+        sys.stdout = sys.stderr = log
+    next_parent_check = 0.0
 
     # DirectShowはWindows専用
     backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
@@ -556,6 +585,11 @@ def main():
             now = time.monotonic()
             fps = 0.9 * fps + 0.1 / max(now - prev_frame, 1e-3)
             prev_frame = now
+            if args.parent_pid and now >= next_parent_check:
+                next_parent_check = now + 1.0
+                if not process_alive(args.parent_pid):
+                    print("Unityが終了したので終わります")
+                    break
             frame = cv2.flip(frame, 1)  # 鏡像にして、右に動かすと右へ行くようにする
             last_ms = max(last_ms + 1, int(now * 1000))
             results = list(pool.map(lambda p: p.detect(frame, last_ms), players))

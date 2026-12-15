@@ -10,6 +10,10 @@ py -3.11 -m venv .venv
 
 ## 実行
 
+Unityで`HandAimReceiver`のあるシーンを再生すると、`hand_aim.py --no-window`が動いていなければ自動で起動する(ビルドしたアプリでも同じ。アプリの置き場所かその上のフォルダーに`Tools/hand_tracking`があるときだけ)。出力は`auto_run.log`に書かれる。エディターでは再生を止めても動き続けるので、次の再生ではすぐ使える。Unityを閉じると終わる。自動で起動させたくないときは、`HandAimReceiver`の`Launch Python`を外すか、アプリを`-no-hand-tracking`付きで起動する。すでに手で起動していれば、二重には起動しない。
+
+手で起動する場合:
+
 ```powershell
 .venv\Scripts\python hand_aim.py              # 人差し指の付け根と指先の中点で狙う(mid)
 .venv\Scripts\python hand_aim.py --mode tip   # 付け根だけ。他に mix / dir

@@ -1,0 +1,84 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using Debug = UnityEngine.Debug;
+
+/// <summary>
+/// 手の認識(Tools/hand_tracking/hand_aim.py)を、まだ動いていなければ起動する。
+/// 起動したPythonは、Unity(エディターかビルドしたアプリ)が終わると自分で終わる。
+/// エディターでは再生を止めても動き続けるので、次の再生ではすぐ使える。
+/// </summary>
+public static class HandTrackingLauncher
+{
+    /// <summary>hand_aim.py が命令を受けるポート。ここが使われていれば、もう動いている。</summary>
+    public const int CommandPort = 5006;
+
+    static Process process;
+
+    public static void EnsureRunning()
+    {
+#if UNITY_EDITOR || UNITY_STANDALONE_WIN || UNITY_STANDALONE_OSX || UNITY_STANDALONE_LINUX
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-no-hand-tracking") >= 0) return;
+        if (process != null && !process.HasExited) return;
+        if (IsPortInUse(CommandPort)) return;
+
+        var folder = FindFolder();
+        if (folder == null)
+        {
+            Debug.LogWarning("手の認識を自動で起動できません: Tools/hand_tracking が見つかりません。hand_aim.py を手で起動してください");
+            return;
+        }
+        var python = Path.Combine(folder, ".venv",
+            Environment.OSVersion.Platform == PlatformID.Win32NT ? "Scripts/python.exe" : "bin/python");
+        if (!File.Exists(python))
+        {
+            Debug.LogWarning($"手の認識を自動で起動できません: {python} がありません。Tools/hand_tracking/README.md のセットアップをしてください");
+            return;
+        }
+
+        try
+        {
+            process = Process.Start(new ProcessStartInfo
+            {
+                FileName = python,
+                Arguments = $"-X utf8 hand_aim.py --no-window --parent-pid {Process.GetCurrentProcess().Id}",
+                WorkingDirectory = folder,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            });
+            Debug.Log($"手の認識を起動しました(出力は {Path.Combine(folder, "auto_run.log")})");
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"手の認識を起動できません: {e.Message}");
+        }
+#endif
+    }
+
+    static bool IsPortInUse(int port)
+    {
+        try
+        {
+            using var probe = new UdpClient(new IPEndPoint(IPAddress.Loopback, port));
+            return false;
+        }
+        catch (SocketException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>エディターならプロジェクトの、ビルドならアプリの置き場所から上へたどって探す。</summary>
+    static string FindFolder()
+    {
+        var dir = new DirectoryInfo(UnityEngine.Application.dataPath);
+        for (int i = 0; i < 6 && dir != null; i++, dir = dir.Parent)
+        {
+            var folder = Path.Combine(dir.FullName, "Tools", "hand_tracking");
+            if (File.Exists(Path.Combine(folder, "hand_aim.py"))) return folder;
+        }
+        return null;
+    }
+}
