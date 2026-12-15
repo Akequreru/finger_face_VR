@@ -16,6 +16,8 @@ public class HandAimReceiver : MonoBehaviour
     [SerializeField] int port = 5005;
     [SerializeField] int commandPort = 5006;
     [SerializeField] float timeoutSeconds = 0.5f;
+    [Tooltip("hand_aim.py が動いていなければ自動で起動する")]
+    [SerializeField] bool launchPython = true;
 
     public bool HasHand { get; private set; }
     public Vector2 Aim { get; private set; } = new Vector2(0.5f, 0.5f);
@@ -97,6 +99,8 @@ public class HandAimReceiver : MonoBehaviour
     void OnEnable()
     {
         session = 0;
+        // 2P用(5007番)も同じPythonが送るので、起動は1P用の受け口からだけ行う
+        if (launchPython && commandPort == HandTrackingLauncher.CommandPort) HandTrackingLauncher.EnsureRunning();
         try
         {
             client = new UdpClient(new IPEndPoint(IPAddress.Loopback, port));
