@@ -193,8 +193,7 @@ public class DisplayCharacter : MonoBehaviour
         float bestDistance = assistRadius;
         foreach (var enemy in FindObjectsByType<Duelist>())
         {
-            var character = enemy.GetComponent<DisplayCharacter>();
-            if (character == this || !character.IsAlive) continue;
+            if (enemy.gameObject == gameObject || !enemy.IsTargetable) continue; // オンラインの相手はDisplayCharacterを持たない
             foreach (var name in new[] { "Head", "Body" })
             {
                 var point = enemy.transform.Find(name).position;

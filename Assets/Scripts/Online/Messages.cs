@@ -5,8 +5,11 @@ using System.IO;
 /// <summary>参加するときの役。</summary>
 public enum OnlineRole : byte { Hand, VR }
 
-/// <summary>入室を断った理由。</summary>
-public enum RejectReason : byte { Version, NoVR, VRTaken, Full, BadRequest, Playing }
+/// <summary>部屋で遊ぶもの。</summary>
+public enum OnlineMode : byte { Daruma, Gunfight }
+
+/// <summary>入室を断った理由。Modeは、ガンファイトの部屋に手側1人以外で入ろうとした。</summary>
+public enum RejectReason : byte { Version, NoVR, VRTaken, Full, BadRequest, Playing, Mode }
 
 public enum MessageType : byte { Join, Welcome, Reject, RoomState, Ping, Pong, Start, HandState, VRState, GameEvent, Score }
 
@@ -35,14 +38,20 @@ public static class Messages
         w.Write((byte)hands);
     });
 
-    /// <summary>idsは、この端末に割り当てたプレイヤーID。</summary>
-    public static byte[] Welcome(byte[] ids) => Write(MessageType.Welcome, w =>
+    /// <summary>idsは、この端末に割り当てたプレイヤーID。modeは最後に足したので、前の版の端末は読まずに無視する。</summary>
+    public static byte[] Welcome(byte[] ids, OnlineMode mode) => Write(MessageType.Welcome, w =>
     {
         w.Write((byte)ids.Length);
         w.Write(ids);
+        w.Write((byte)mode);
     });
 
-    public static byte[] ReadIds(BinaryReader reader) => reader.ReadBytes(reader.ReadByte());
+    public static (byte[] ids, OnlineMode mode) ReadWelcome(BinaryReader reader)
+    {
+        var ids = reader.ReadBytes(reader.ReadByte());
+        var stream = reader.BaseStream;
+        return (ids, stream.Position < stream.Length ? (OnlineMode)reader.ReadByte() : OnlineMode.Daruma);
+    }
 
     public static byte[] Reject(RejectReason reason) => Write(MessageType.Reject, w => w.Write((byte)reason));
 

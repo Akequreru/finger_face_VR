@@ -3,6 +3,7 @@ using UnityEngine;
 /// <summary>
 /// ガンファイトモードの試合を進める。先に相手の体力を0にした方の勝ち。
 /// 体力の表示、結果、もう一度遊ぶ操作もここで出す。
+/// オンラインでは、この端末の1人だけを全画面に出し、相手と勝敗はOnlineDuelに任せる。
 /// </summary>
 public class GunfightJudge : MonoBehaviour
 {
@@ -18,6 +19,9 @@ public class GunfightJudge : MonoBehaviour
     [SerializeField] float againDelay = 1.5f;
 
     string[] results; // 決まるまではnull
+    string note;      // 結果の下に出す一言(オンライン)
+    OnlineDuel online;
+    int Local => online != null ? 1 : 2; // この画面で遊ぶ人数
     float resultTime;
     bool titleRequested;
     bool restartRequested; // 撃った瞬間ではなく次のUpdateで始め直す(同じ発射で出撃位置まで決まらないように)
@@ -28,13 +32,26 @@ public class GunfightJudge : MonoBehaviour
         MatchJudge.IsOver = false;
         Time.timeScale = 1f;
         ConfigMenu.Ensure();
+        if (!OnlineSession.InMatch) return;
+        online = gameObject.AddComponent<OnlineDuel>();
+        players = online.Begin(players, this);
+    }
+
+    /// <summary>オンラインで、勝敗が決まった。</summary>
+    public void Finish(string result, string note)
+    {
+        results = new[] { result };
+        this.note = note;
+        MatchJudge.IsOver = true;
+        resultTime = Time.unscaledTime;
+        Time.timeScale = 0f;
     }
 
     // どちらかが自分の「もう一度」を撃てば、もう一度
     void OnEnable()
     {
-        handlers = new System.Action<Vector2>[players.Length];
-        for (int i = 0; i < players.Length; i++)
+        handlers = new System.Action<Vector2>[Local];
+        for (int i = 0; i < Local; i++)
         {
             bool first = i == 0;
             handlers[i] = point =>
@@ -49,7 +66,7 @@ public class GunfightJudge : MonoBehaviour
 
     void OnDisable()
     {
-        for (int i = 0; i < players.Length; i++)
+        for (int i = 0; i < handlers.Length; i++)
             if (players[i] != null) players[i].GetComponent<HandAimReceiver>().Fired -= handlers[i];
     }
 
@@ -60,17 +77,23 @@ public class GunfightJudge : MonoBehaviour
         if (titleRequested)
         {
             titleRequested = false;
-            GameScenes.Load(GameScenes.Title);
+            if (online != null) OnlineSession.Leave();
+            else GameScenes.Load(GameScenes.Title);
             return;
         }
-        if (restartRequested) Restart();
-        players[0].GetComponent<HandAimReceiver>().KeepPlayers(2);
+        if (restartRequested && online != null)
+        {
+            restartRequested = false;
+            note = online.RequestAgain() ?? note; // 始まるときは、全員でシーンを読み込み直す
+        }
+        else if (restartRequested) Restart();
+        players[0].GetComponent<HandAimReceiver>().KeepPlayers(Local);
     }
 
     // 弾はUpdateで当たるので、同時に倒れた場合も引き分けにできるようLateUpdateで見る
     void LateUpdate()
     {
-        if (results != null) return;
+        if (results != null || online != null) return;
         bool down1 = players[0].Hp <= 0, down2 = players[1].Hp <= 0;
         if (!down1 && !down2) return;
         results = down1 && down2 ? new[] { "DRAW", "DRAW" }
@@ -108,8 +131,8 @@ public class GunfightJudge : MonoBehaviour
         };
         label.normal.textColor = Color.white;
 
-        float half = Screen.width / 2f, h = Screen.height;
-        for (int i = 0; i < 2; i++)
+        float half = Screen.width / (float)Local, h = Screen.height;
+        for (int i = 0; i < Local; i++)
         {
             float left = half * i;
             // 上に相手、下に自分の体力
@@ -124,18 +147,20 @@ public class GunfightJudge : MonoBehaviour
             if (me.GetComponent<DisplayCharacter>().IsStaggered)
                 GUI.Label(new Rect(left, h * 0.3f, half, h * 0.1f), "遮蔽物が壊れた！", label);
         }
-        GUI.DrawTexture(new Rect(half - dividerWidth / 2f, 0, dividerWidth, h), Texture2D.whiteTexture);
+        if (Local == 2) GUI.DrawTexture(new Rect(half - dividerWidth / 2f, 0, dividerWidth, h), Texture2D.whiteTexture);
+        if (online != null && results == null) GUI.Label(new Rect(0, h * 0.04f, half, h * 0.04f), online.Status(), label);
 
         if (results == null) return;
         Fill(new Rect(0, 0, Screen.width, h), new Color(0f, 0f, 0f, 0.55f));
+        if (note != null) GUI.Label(new Rect(0, h * 0.48f, half, h * 0.06f), note, label);
         label.fontSize = Screen.height / 7;
-        for (int i = 0; i < 2; i++) GUI.Label(new Rect(half * i, h * 0.3f, half, h * 0.2f), results[i], label);
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; i < Local; i++) GUI.Label(new Rect(half * i, h * 0.3f, half, h * 0.2f), results[i], label);
+        for (int i = 0; i < Local; i++)
         {
             var receiver = players[i].GetComponent<HandAimReceiver>();
             // クリックでもよい
             if (GUI.Button(InHalf(AgainButton), "もう一度(撃って選ぶ)", Style(AgainButton))) restartRequested = true;
-            if (i == 0 && GUI.Button(InHalf(TitleButton), "タイトルへ", Style(TitleButton))) titleRequested = true;
+            if (i == 0 && GUI.Button(InHalf(TitleButton), online != null ? "部屋を出る" : "タイトルへ", Style(TitleButton))) titleRequested = true;
             GUIStyle Style(Rect r) => ShotMenu.ButtonStyle(0.045f, receiver.HasHand && r.Contains(receiver.Aim));
             Rect InHalf(Rect r) => new Rect(half * (i + r.x), (1f - r.yMax) * h, r.width * half, r.height * h);
         }

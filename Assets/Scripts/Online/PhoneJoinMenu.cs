@@ -58,7 +58,7 @@ public class PhoneJoinMenu : MonoBehaviour
         if (failed != null) GUILayout.Label(OnlineTestMenu.Describe(failed));
         if (error != "") GUILayout.Label(error);
 
-        var rooms = finder.Rooms;
+        var rooms = finder.Rooms.Where(r => r.Mode == OnlineMode.Daruma).ToList();
         if (rooms.Count == 0) GUILayout.Label("同じWi-Fiの部屋を探しています…");
         foreach (var room in rooms.Take(3))
         {

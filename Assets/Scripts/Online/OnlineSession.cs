@@ -30,10 +30,10 @@ public class OnlineSession : MonoBehaviour
     public RelayEntrance Relay { get; private set; }
 
     /// <summary>部屋を作る。localHandsは、このPCの手側の人数。</summary>
-    public void Open(int localHands)
+    public void Open(int localHands, OnlineMode mode = OnlineMode.Daruma)
     {
         var transport = new HostTransport(UnityTransportLink.Host());
-        var host = Host = new OnlineHost(transport, localHands);
+        var host = Host = new OnlineHost(transport, localHands, mode);
         Relay = new RelayEntrance(transport);
         beacon = new LanBeacon();
         host.Started += () => Enter(host);
@@ -56,7 +56,7 @@ public class OnlineSession : MonoBehaviour
         // 1台でホストと参加者を両方動かしているときは、ホストとして遊ぶ
         if (Host != null && started != Host) return;
         room = started; // もう一度遊ぶときも、シーンを読み込み直して始める
-        GameScenes.Load(GameScenes.Daruma);
+        GameScenes.Load(started.Mode == OnlineMode.Gunfight ? GameScenes.Gunfight : GameScenes.Daruma);
     }
 
     void Update()
@@ -64,8 +64,8 @@ public class OnlineSession : MonoBehaviour
         Host?.Update();
         if (Host != null)
         {
-            beacon.Poll(!Host.HasVR);
-            Relay.Update(Host.HasVR);
+            beacon.Poll(Host.Mode == OnlineMode.Daruma && !Host.HasVR, Host.Mode);
+            Relay.Update(Host.AcceptsHands);
         }
         foreach (var client in Clients) client.Update();
     }
