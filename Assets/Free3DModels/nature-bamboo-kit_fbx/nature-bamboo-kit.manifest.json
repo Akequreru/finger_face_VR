@@ -1,0 +1,463 @@
+{
+  "schema_version": "2.5",
+  "kind": "kit",
+  "asset_id": "nature-bamboo-kit",
+  "version": "v001",
+  "units": "meters",
+  "axis_forward": "-Z",
+  "axis_up": "Y",
+  "axis_conversion": "baked",
+  "coordinates": "blender_world_z_up",
+  "normal_map": "OpenGL (+Y)",
+  "orm_layout": "R=AO, G=Roughness, B=Metallic",
+  "texture_naming": "Textures/T_<model | library material>[-<set>]_<type>; <type> is the last _ token",
+  "textures": [
+    {
+      "file": "Textures/T_nature-bamboo-kit_bamboo-clump-Culm_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_nature-bamboo-kit_bamboo-clump-LeafAtlas_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_nature-bamboo-kit_bamboo-grove-module-Culm_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_nature-bamboo-kit_bamboo-grove-module-LeafAtlas_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-Culm_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-Culm_Normal.png",
+      "type": "Normal",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-Culm_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-LeafAtlas_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-LeafAtlas_Normal.png",
+      "type": "Normal",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-LeafAtlas_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_nature-bamboo-kit_bamboo-single-thin-Culm_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_nature-bamboo-kit_bamboo-single-thin-LeafAtlas_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    }
+  ],
+  "preview": "Previews/nature-bamboo-kit.png",
+  "pieces": [
+    {
+      "id": "bamboo-single-thick",
+      "file": "nature-bamboo-kit_bamboo-single-thick.fbx",
+      "triangles": 376,
+      "children": [
+        {
+          "name": "BCT_Foliage",
+          "render_class": "separate"
+        }
+      ],
+      "materials": [
+        {
+          "name": "M_nature-bamboo-kit_bamboo-single-thick-Culm",
+          "route": "custom",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "repeat",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-Culm_BaseColor.png"
+            },
+            {
+              "type": "Normal",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "repeat",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-Culm_Normal.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "repeat",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-Culm_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        },
+        {
+          "name": "M_nature-bamboo-kit_bamboo-single-thick-LeafAtlas",
+          "route": "custom",
+          "render_class": "emissive",
+          "alpha_mode": "MASK",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "uses_alpha": true,
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-LeafAtlas_BaseColor.png"
+            },
+            {
+              "type": "Emission",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-LeafAtlas_BaseColor.png"
+            },
+            {
+              "type": "Normal",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-LeafAtlas_Normal.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-LeafAtlas_ORM.png"
+            }
+          ],
+          "factors": {
+            "emission_strength": 0.14
+          },
+          "alpha_cutoff": 0.5
+        }
+      ],
+      "preview": "Previews/nature-bamboo-kit_bamboo-single-thick.png"
+    },
+    {
+      "id": "bamboo-single-thin",
+      "file": "nature-bamboo-kit_bamboo-single-thin.fbx",
+      "triangles": 340,
+      "children": [
+        {
+          "name": "BCN_Foliage",
+          "render_class": "separate"
+        }
+      ],
+      "materials": [
+        {
+          "name": "M_nature-bamboo-kit_bamboo-single-thin-Culm",
+          "route": "custom",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "repeat",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-Culm_BaseColor.png"
+            },
+            {
+              "type": "Normal",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "repeat",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-Culm_Normal.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "repeat",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thin-Culm_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        },
+        {
+          "name": "M_nature-bamboo-kit_bamboo-single-thin-LeafAtlas",
+          "route": "custom",
+          "render_class": "emissive",
+          "alpha_mode": "MASK",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "uses_alpha": true,
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-LeafAtlas_BaseColor.png"
+            },
+            {
+              "type": "Emission",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-LeafAtlas_BaseColor.png"
+            },
+            {
+              "type": "Normal",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-LeafAtlas_Normal.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thin-LeafAtlas_ORM.png"
+            }
+          ],
+          "factors": {
+            "emission_strength": 0.14
+          },
+          "alpha_cutoff": 0.5
+        }
+      ],
+      "preview": "Previews/nature-bamboo-kit_bamboo-single-thin.png"
+    },
+    {
+      "id": "bamboo-clump",
+      "file": "nature-bamboo-kit_bamboo-clump.fbx",
+      "triangles": 895,
+      "children": [
+        {
+          "name": "BCL_Foliage",
+          "render_class": "separate"
+        }
+      ],
+      "materials": [
+        {
+          "name": "M_nature-bamboo-kit_bamboo-clump-Culm",
+          "route": "custom",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "repeat",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-Culm_BaseColor.png"
+            },
+            {
+              "type": "Normal",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "repeat",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-Culm_Normal.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "repeat",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-clump-Culm_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        },
+        {
+          "name": "M_nature-bamboo-kit_bamboo-clump-LeafAtlas",
+          "route": "custom",
+          "render_class": "emissive",
+          "alpha_mode": "MASK",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "uses_alpha": true,
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-LeafAtlas_BaseColor.png"
+            },
+            {
+              "type": "Emission",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-LeafAtlas_BaseColor.png"
+            },
+            {
+              "type": "Normal",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-LeafAtlas_Normal.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-clump-LeafAtlas_ORM.png"
+            }
+          ],
+          "factors": {
+            "emission_strength": 0.14
+          },
+          "alpha_cutoff": 0.5
+        }
+      ],
+      "preview": "Previews/nature-bamboo-kit_bamboo-clump.png"
+    },
+    {
+      "id": "bamboo-grove-module",
+      "file": "nature-bamboo-kit_bamboo-grove-module.fbx",
+      "triangles": 2392,
+      "children": [
+        {
+          "name": "BGR_Foliage",
+          "render_class": "separate"
+        }
+      ],
+      "materials": [
+        {
+          "name": "M_nature-bamboo-kit_bamboo-grove-module-Culm",
+          "route": "custom",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "repeat",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-Culm_BaseColor.png"
+            },
+            {
+              "type": "Normal",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "repeat",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-Culm_Normal.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "repeat",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-grove-module-Culm_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        },
+        {
+          "name": "M_nature-bamboo-kit_bamboo-grove-module-LeafAtlas",
+          "route": "custom",
+          "render_class": "emissive",
+          "alpha_mode": "MASK",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "uses_alpha": true,
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-LeafAtlas_BaseColor.png"
+            },
+            {
+              "type": "Emission",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-LeafAtlas_BaseColor.png"
+            },
+            {
+              "type": "Normal",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-single-thick-LeafAtlas_Normal.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_nature-bamboo-kit_bamboo-grove-module-LeafAtlas_ORM.png"
+            }
+          ],
+          "factors": {
+            "emission_strength": 0.14
+          },
+          "alpha_cutoff": 0.5
+        }
+      ],
+      "preview": "Previews/nature-bamboo-kit_bamboo-grove-module.png"
+    }
+  ]
+}

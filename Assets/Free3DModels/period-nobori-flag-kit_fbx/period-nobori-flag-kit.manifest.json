@@ -1,0 +1,267 @@
+{
+  "schema_version": "2.5",
+  "kind": "kit",
+  "asset_id": "period-nobori-flag-kit",
+  "version": "v001",
+  "units": "meters",
+  "axis_forward": "-Z",
+  "axis_up": "Y",
+  "axis_conversion": "baked",
+  "coordinates": "blender_world_z_up",
+  "normal_map": "OpenGL (+Y)",
+  "orm_layout": "R=AO, G=Roughness, B=Metallic",
+  "texture_naming": "Textures/T_<model | library material>[-<set>]_<type>; <type> is the last _ token",
+  "textures": [
+    {
+      "file": "Textures/T_period-nobori-flag-kit_nobori-NB-SwapFace_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_period-nobori-flag-kit_nobori-NB-SwapFace_Normal.png",
+      "type": "Normal",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_period-nobori-flag-kit_nobori-NB-SwapFace_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_period-nobori-flag-kit_nobori_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_period-nobori-flag-kit_nobori_Normal.png",
+      "type": "Normal",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_period-nobori-flag-kit_nobori_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_period-nobori-flag-kit_sashimono-SS-SwapFace_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_period-nobori-flag-kit_sashimono-SS-SwapFace_Normal.png",
+      "type": "Normal",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_period-nobori-flag-kit_sashimono-SS-SwapFace_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_period-nobori-flag-kit_sashimono_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_period-nobori-flag-kit_sashimono_Normal.png",
+      "type": "Normal",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_period-nobori-flag-kit_sashimono_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    }
+  ],
+  "preview": "Previews/period-nobori-flag-kit.png",
+  "pieces": [
+    {
+      "id": "nobori",
+      "file": "period-nobori-flag-kit_nobori.fbx",
+      "triangles": 1584,
+      "children": [
+        {
+          "name": "NB_FlagFace",
+          "render_class": "emissive"
+        }
+      ],
+      "materials": [
+        {
+          "name": "M_period-nobori-flag-kit_nobori",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_period-nobori-flag-kit_nobori_BaseColor.png"
+            },
+            {
+              "type": "Normal",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_period-nobori-flag-kit_nobori_Normal.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_period-nobori-flag-kit_nobori_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        },
+        {
+          "name": "M_period-nobori-flag-kit_nobori-NB-SwapFace",
+          "route": "custom",
+          "render_class": "emissive",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_period-nobori-flag-kit_nobori-NB-SwapFace_BaseColor.png"
+            },
+            {
+              "type": "Normal",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_period-nobori-flag-kit_nobori-NB-SwapFace_Normal.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_period-nobori-flag-kit_nobori-NB-SwapFace_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/period-nobori-flag-kit_nobori.png"
+    },
+    {
+      "id": "sashimono",
+      "file": "period-nobori-flag-kit_sashimono.fbx",
+      "triangles": 1088,
+      "children": [
+        {
+          "name": "SS_FlagFace",
+          "render_class": "emissive"
+        }
+      ],
+      "materials": [
+        {
+          "name": "M_period-nobori-flag-kit_sashimono",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_period-nobori-flag-kit_sashimono_BaseColor.png"
+            },
+            {
+              "type": "Normal",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_period-nobori-flag-kit_sashimono_Normal.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_period-nobori-flag-kit_sashimono_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        },
+        {
+          "name": "M_period-nobori-flag-kit_sashimono-SS-SwapFace",
+          "route": "custom",
+          "render_class": "emissive",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_period-nobori-flag-kit_sashimono-SS-SwapFace_BaseColor.png"
+            },
+            {
+              "type": "Normal",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_period-nobori-flag-kit_sashimono-SS-SwapFace_Normal.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_period-nobori-flag-kit_sashimono-SS-SwapFace_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/period-nobori-flag-kit_sashimono.png"
+    }
+  ]
+}

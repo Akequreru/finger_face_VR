@@ -1,0 +1,383 @@
+{
+  "schema_version": "2.5",
+  "kind": "kit",
+  "asset_id": "room-fusuma-shoji-kit",
+  "version": "v001",
+  "units": "meters",
+  "axis_forward": "-Z",
+  "axis_up": "Y",
+  "axis_conversion": "baked",
+  "coordinates": "blender_world_z_up",
+  "normal_map": "OpenGL (+Y)",
+  "orm_layout": "R=AO, G=Roughness, B=Metallic",
+  "texture_naming": "Textures/T_<model | library material>[-<set>]_<type>; <type> is the last _ token",
+  "textures": [
+    {
+      "file": "Textures/T_room-fusuma-shoji-kit_fusuma-closed_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_room-fusuma-shoji-kit_fusuma-closed_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_room-fusuma-shoji-kit_fusuma-ranma-closed_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_room-fusuma-shoji-kit_fusuma-ranma-closed_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_room-fusuma-shoji-kit_shoji-closed_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_room-fusuma-shoji-kit_shoji-closed_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_room-fusuma-shoji-kit_yukimi-shoji-closed_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_room-fusuma-shoji-kit_yukimi-shoji-closed_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    }
+  ],
+  "preview": "Previews/room-fusuma-shoji-kit.png",
+  "pieces": [
+    {
+      "id": "fusuma-closed",
+      "file": "room-fusuma-shoji-kit_fusuma-closed.fbx",
+      "triangles": 1164,
+      "children": [
+        {
+          "name": "FSC_LeafL_Frame",
+          "render_class": "separate",
+          "origin": [
+            -0.4212,
+            0.0165,
+            0.006
+          ],
+          "rotation_euler_deg": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "articulation": {
+            "slide_axis": "local X (Blender metres)",
+            "slide_open_m": 0.8425,
+            "slide_note": "Rest pose closed. Slides towards the opposite jamb on its own groove; leaves pass in separate Y tracks."
+          }
+        },
+        {
+          "name": "FSC_LeafR_Frame",
+          "render_class": "separate",
+          "origin": [
+            0.4212,
+            -0.0165,
+            0.006
+          ],
+          "rotation_euler_deg": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "articulation": {
+            "slide_axis": "local X (Blender metres)",
+            "slide_open_m": -0.8425,
+            "slide_note": "Rest pose closed. Slides towards the opposite jamb on its own groove; leaves pass in separate Y tracks."
+          }
+        }
+      ],
+      "materials": [
+        {
+          "name": "M_room-fusuma-shoji-kit_fusuma-closed",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_room-fusuma-shoji-kit_fusuma-closed_BaseColor.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_room-fusuma-shoji-kit_fusuma-closed_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/room-fusuma-shoji-kit_fusuma-closed.png"
+    },
+    {
+      "id": "fusuma-ranma-closed",
+      "file": "room-fusuma-shoji-kit_fusuma-ranma-closed.fbx",
+      "triangles": 1692,
+      "children": [
+        {
+          "name": "FSR_LeafL_Frame",
+          "render_class": "separate",
+          "origin": [
+            -0.4212,
+            0.0165,
+            0.006
+          ],
+          "rotation_euler_deg": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "articulation": {
+            "slide_axis": "local X (Blender metres)",
+            "slide_open_m": 0.8425,
+            "slide_note": "Rest pose closed. Slides towards the opposite jamb on its own groove; leaves pass in separate Y tracks."
+          }
+        },
+        {
+          "name": "FSR_LeafR_Frame",
+          "render_class": "separate",
+          "origin": [
+            0.4212,
+            -0.0165,
+            0.006
+          ],
+          "rotation_euler_deg": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "articulation": {
+            "slide_axis": "local X (Blender metres)",
+            "slide_open_m": -0.8425,
+            "slide_note": "Rest pose closed. Slides towards the opposite jamb on its own groove; leaves pass in separate Y tracks."
+          }
+        }
+      ],
+      "materials": [
+        {
+          "name": "M_room-fusuma-shoji-kit_fusuma-ranma-closed",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_room-fusuma-shoji-kit_fusuma-ranma-closed_BaseColor.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_room-fusuma-shoji-kit_fusuma-ranma-closed_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/room-fusuma-shoji-kit_fusuma-ranma-closed.png"
+    },
+    {
+      "id": "shoji-closed",
+      "file": "room-fusuma-shoji-kit_shoji-closed.fbx",
+      "triangles": 676,
+      "children": [
+        {
+          "name": "SJC_LeafL_Frame",
+          "render_class": "separate",
+          "origin": [
+            -0.4212,
+            0.018,
+            0.006
+          ],
+          "rotation_euler_deg": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "articulation": {
+            "slide_axis": "local X (Blender metres)",
+            "slide_open_m": 0.8425,
+            "slide_note": "Rest pose closed. Slides towards the opposite jamb on its own groove; leaves pass in separate Y tracks."
+          }
+        },
+        {
+          "name": "SJC_LeafR_Frame",
+          "render_class": "separate",
+          "origin": [
+            0.4212,
+            -0.018,
+            0.006
+          ],
+          "rotation_euler_deg": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "articulation": {
+            "slide_axis": "local X (Blender metres)",
+            "slide_open_m": -0.8425,
+            "slide_note": "Rest pose closed. Slides towards the opposite jamb on its own groove; leaves pass in separate Y tracks."
+          }
+        }
+      ],
+      "materials": [
+        {
+          "name": "M_room-fusuma-shoji-kit_shoji-closed",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_room-fusuma-shoji-kit_shoji-closed_BaseColor.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_room-fusuma-shoji-kit_shoji-closed_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/room-fusuma-shoji-kit_shoji-closed.png"
+    },
+    {
+      "id": "yukimi-shoji-closed",
+      "file": "room-fusuma-shoji-kit_yukimi-shoji-closed.fbx",
+      "triangles": 652,
+      "children": [
+        {
+          "name": "SJY_LeafL_Frame",
+          "render_class": "separate",
+          "origin": [
+            -0.4212,
+            0.018,
+            0.006
+          ],
+          "rotation_euler_deg": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "articulation": {
+            "slide_axis": "local X (Blender metres)",
+            "slide_open_m": 0.8425,
+            "slide_note": "Rest pose closed. Slides towards the opposite jamb on its own groove; leaves pass in separate Y tracks."
+          }
+        },
+        {
+          "name": "SJY_LeafR_Frame",
+          "render_class": "separate",
+          "origin": [
+            0.4212,
+            -0.018,
+            0.006
+          ],
+          "rotation_euler_deg": [
+            0.0,
+            -0.0,
+            0.0
+          ],
+          "articulation": {
+            "slide_axis": "local X (Blender metres)",
+            "slide_open_m": -0.8425,
+            "slide_note": "Rest pose closed. Slides towards the opposite jamb on its own groove; leaves pass in separate Y tracks."
+          }
+        }
+      ],
+      "materials": [
+        {
+          "name": "M_room-fusuma-shoji-kit_yukimi-shoji-closed",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_room-fusuma-shoji-kit_yukimi-shoji-closed_BaseColor.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_room-fusuma-shoji-kit_yukimi-shoji-closed_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/room-fusuma-shoji-kit_yukimi-shoji-closed.png"
+    }
+  ]
+}
