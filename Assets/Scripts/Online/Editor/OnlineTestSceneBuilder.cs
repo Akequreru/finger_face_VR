@@ -27,7 +27,7 @@ public static class OnlineTestSceneBuilder
     [MenuItem("Tools/Online/Build Online Test (Windows)")]
     public static void Build()
     {
-        var report = BuildPipeline.BuildPlayer(new[] { ScenePath, GameScenes.Daruma }, ExePath, BuildTarget.StandaloneWindows64, BuildOptions.ShowBuiltPlayer);
+        var report = BuildPipeline.BuildPlayer(new[] { ScenePath, GameScenes.Daruma, GameScenes.Gunfight }, ExePath, BuildTarget.StandaloneWindows64, BuildOptions.ShowBuiltPlayer);
         Debug.Log($"{ExePath}: {report.summary.result}");
     }
 

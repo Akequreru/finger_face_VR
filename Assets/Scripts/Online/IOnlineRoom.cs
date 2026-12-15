@@ -6,6 +6,8 @@ public interface IOnlineRoom : IDisposable
 {
     /// <summary>falseになったら、もう通信していない。</summary>
     bool IsOpen { get; }
+    /// <summary>遊ぶもの。入る側は、入れてもらうまでだるま。</summary>
+    OnlineMode Mode { get; }
     /// <summary>この端末のプレイヤーID。</summary>
     byte[] Ids { get; }
     /// <summary>部屋にいる全員。この端末の人も含む。</summary>

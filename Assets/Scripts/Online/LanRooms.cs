@@ -15,6 +15,7 @@ public struct LanRoom
     /// <summary>まだVRがいない。</summary>
     public bool WantsVR;
     public bool SameVersion;
+    public OnlineMode Mode;
 }
 
 /// <summary>
@@ -27,7 +28,8 @@ static class LanMessage
     public static readonly byte[] Query = Encoding.ASCII.GetBytes("FFVR?");
     static readonly byte[] Reply = Encoding.ASCII.GetBytes("FFVR!");
 
-    public static byte[] WriteReply(string name, bool wantsVR)
+    /// <summary>modeは最後に足したので、前の版の端末は読まずに無視する。</summary>
+    public static byte[] WriteReply(string name, bool wantsVR, OnlineMode mode)
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
@@ -35,6 +37,7 @@ static class LanMessage
         writer.Write(Messages.Version);
         writer.Write(wantsVR);
         writer.Write(name);
+        writer.Write((byte)mode);
         return stream.ToArray();
     }
 
@@ -48,6 +51,8 @@ static class LanMessage
             room.SameVersion = reader.ReadInt32() == Messages.Version;
             room.WantsVR = reader.ReadBoolean();
             room.Name = reader.ReadString();
+            var rest = reader.BaseStream;
+            room.Mode = rest.Position < rest.Length ? (OnlineMode)reader.ReadByte() : OnlineMode.Daruma;
             return true;
         }
         catch (Exception e) when (e is IOException || e is FormatException || e is ArgumentException)
@@ -92,13 +97,13 @@ public class LanBeacon : IDisposable
     }
 
     /// <summary>毎フレーム呼ぶ。</summary>
-    public void Poll(bool wantsVR)
+    public void Poll(bool wantsVR, OnlineMode mode)
     {
         if (socket == null) return;
         foreach (var (from, data) in LanMessage.ReceiveAll(socket))
         {
             if (!data.SequenceEqual(LanMessage.Query)) continue;
-            var reply = LanMessage.WriteReply(SystemInfo.deviceName, wantsVR);
+            var reply = LanMessage.WriteReply(SystemInfo.deviceName, wantsVR, mode);
             try { socket.Send(reply, reply.Length, from); }
             catch (SocketException) { } // 次の呼びかけに返せばよい
         }

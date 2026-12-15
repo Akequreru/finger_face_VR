@@ -19,12 +19,22 @@ public enum GameEventType : byte
     Spawned,
     /// <summary>Idの人がやられた。Valueは残りの残機。</summary>
     Killed,
-    /// <summary>勝敗が決まった。ValueはOverReason。</summary>
+    /// <summary>勝敗が決まった。ValueはOverReason。ガンファイトでは、Idが勝った人。</summary>
     Over,
+
+    // ここからはガンファイト。後から足したので、頼むものと決めたものが混ざっている
+    /// <summary>撃った弾が相手に当たった。Idは撃った人、Valueはダメージ。</summary>
+    DuelHit,
+    /// <summary>撃った弾が遮蔽物に当たった。Valueは遮蔽物の番号、Positionは当たった所。ホストが全員に回す。</summary>
+    CoverHit,
+    /// <summary>もう一度遊びたい。</summary>
+    Again,
+    /// <summary>Idの人の体力が変わった。Valueは残りの体力。ホストが決める。</summary>
+    Damaged,
 }
 
 /// <summary>勝敗が決まった理由。</summary>
-public enum OverReason : byte { VRDown, Goal, Eliminated, TimeUp, VRLeft }
+public enum OverReason : byte { VRDown, Goal, Eliminated, TimeUp, VRLeft, Knockout, OpponentLeft }
 
 /// <summary>試合中の出来事。必ず、順番どおりに届ける。</summary>
 public struct GameEvent
@@ -40,7 +50,8 @@ public struct GameEvent
     /// <summary>だるまだけが送れるものか。</summary>
     public bool IsFromVR => Type == GameEventType.VRShot || Type == GameEventType.VRSpotted;
     /// <summary>ホストだけが送れるものか。</summary>
-    public bool IsFromHost => Type >= GameEventType.Spawned;
+    public bool IsFromHost => Type == GameEventType.Spawned || Type == GameEventType.Killed || Type == GameEventType.Over
+        || Type == GameEventType.Damaged;
 
     public void Write(BinaryWriter w)
     {

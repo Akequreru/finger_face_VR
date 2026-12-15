@@ -32,6 +32,13 @@ public class Duelist : MonoBehaviour
     public int MaxHp => maxHp;
     public int Hp { get; private set; }
 
+    /// <summary>オンラインで、相手の端末の人に付けたとき。当たったダメージを審判に知らせるだけで、体力は減らさない。</summary>
+    public System.Action<int> ReportHit { private get; set; }
+    /// <summary>オンラインで、審判が決めた体力にする。</summary>
+    public void SetHp(int hp) => Hp = Mathf.Clamp(hp, 0, maxHp);
+    /// <summary>場に出ていて、弾が当たる。</summary>
+    public bool IsTargetable => TryGetComponent<Collider>(out var hitbox) && hitbox.enabled;
+
     Transform head, body;
     AudioSource reloadSound;
 
@@ -72,7 +79,9 @@ public class Duelist : MonoBehaviour
     public void Hit(Vector3 origin, Vector3 direction)
     {
         if (Hp <= 0 || MatchJudge.IsOver) return;
-        Hp = Mathf.Max(0, Hp - Damage(new Ray(origin, direction)));
+        int damage = Damage(new Ray(origin, direction));
+        if (ReportHit != null) ReportHit(damage);
+        else Hp = Mathf.Max(0, Hp - damage);
     }
 
     int Damage(Ray ray)

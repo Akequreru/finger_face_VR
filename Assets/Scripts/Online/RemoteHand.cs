@@ -13,6 +13,7 @@ public class RemoteHand : MonoBehaviour
     BodyPose pose;
     Transform gun, muzzle;
     Renderer[] renderers;
+    Collider hitbox; // ガンファイトだけ
     AudioSource sound;
     VRTarget target; // この端末がVRのときだけ
     float untargetableUntil;
@@ -20,20 +21,28 @@ public class RemoteHand : MonoBehaviour
     /// <summary>場に出ているか。</summary>
     public bool IsAlive => !states.IsEmpty && states.Latest.Alive;
 
-    /// <summary>見た目をsourceから写して作る。</summary>
-    public static RemoteHand Create(byte id, GameObject source, Color color)
+    /// <summary>見た目をsourceから写して作る。hittableなら、この端末の弾が当たる判定も写す(ガンファイト)。</summary>
+    public static RemoteHand Create(byte id, GameObject source, Color color, bool hittable = false)
     {
         var remote = new GameObject($"RemoteHand{id + 1}").AddComponent<RemoteHand>();
         foreach (var name in new[] { "Body", "Head", "Gun", "AimPoint" })
         {
-            var part = Instantiate(source.transform.Find(name), remote.transform, false);
+            var original = source.transform.Find(name);
+            if (original == null) continue; // 狙う点(AimPoint)は、だるまのシーンにしかない
+            var part = Instantiate(original, remote.transform, false);
             part.name = name;
             if (name == "Body" || name == "Head") part.GetComponent<Renderer>().material.color = color;
         }
         remote.template = source.GetComponent<DisplayCharacter>();
         remote.gun = remote.transform.Find("Gun");
         remote.muzzle = remote.gun.Find("Muzzle");
-        remote.pose = new BodyPose(remote.transform);
+        if (hittable && source.TryGetComponent<CapsuleCollider>(out var hitbox))
+        {
+            var copy = remote.gameObject.AddComponent<CapsuleCollider>();
+            (copy.center, copy.height, copy.radius, copy.direction) = (hitbox.center, hitbox.height, hitbox.radius, hitbox.direction);
+            remote.hitbox = copy;
+        }
+        remote.pose = new BodyPose(remote.transform); // 当たり判定も、しゃがむと低くなる
         remote.renderers = remote.GetComponentsInChildren<Renderer>();
         // 聞こえる位置を変えられるように、音だけ別の物にする
         var speaker = new GameObject("Speaker");
@@ -115,5 +124,6 @@ public class RemoteHand : MonoBehaviour
     void Show(bool shown)
     {
         foreach (var r in renderers) r.enabled = shown;
+        if (hitbox != null) hitbox.enabled = shown;
     }
 }

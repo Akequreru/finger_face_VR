@@ -75,17 +75,22 @@ public class OnlineTestMenu : MonoBehaviour
             for (int hands = 0; hands <= Messages.MaxHandsPerPC; hands++)
             {
                 int count = hands;
-                if (GUILayout.Button($"このPCの手側は{count}人", GUILayout.Height(40)))
+                if (GUILayout.Button($"だるま: このPCの手側は{count}人", GUILayout.Height(40)))
                     Try(() => session.Open(count));
             }
+            GUILayout.Space(10);
+            if (GUILayout.Button("ガンファイト(1対1。このPCに1人)", GUILayout.Height(40)))
+                Try(() => session.Open(1, OnlineMode.Gunfight));
         }
         else
         {
-            GUILayout.Label(host.HasVR ? "VRがつながっています。手側PCも入れます" : "VRを待っています(手側PCはまだ入れません)");
+            GUILayout.Label(host.Mode == OnlineMode.Gunfight
+                ? host.CanStart ? "ガンファイト: 2人そろいました" : "ガンファイト: 相手を待っています"
+                : host.HasVR ? "だるま: VRがつながっています。手側PCも入れます" : "だるま: VRを待っています(手側PCはまだ入れません)");
             GUILayout.Label($"アドレス: {LocalAddresses()}");
-            if (host.HasVR) DrawCode(session.Relay);
+            if (host.AcceptsHands) DrawCode(session.Relay);
             DrawPlayers(host.Players);
-            GUI.enabled = host.HasVR;
+            GUI.enabled = host.CanStart;
             if (GUILayout.Button("試合を始める", GUILayout.Height(50))) host.StartMatch();
             GUI.enabled = true;
         }
@@ -128,7 +133,8 @@ public class OnlineTestMenu : MonoBehaviour
         GUILayout.Label("同じWi-Fiから: ホストのアドレス");
         address = GUILayout.TextField(address, GUILayout.Height(30));
         foreach (var room in finder.Rooms)
-            if (GUILayout.Button($"見つかった部屋: {room.Name} ({room.Address})", GUILayout.Height(25))) address = room.Address;
+            if (GUILayout.Button($"見つかった部屋: {room.Name} ({room.Address}){(room.Mode == OnlineMode.Gunfight ? " ガンファイト" : "")}",
+                GUILayout.Height(25))) address = room.Address;
         GUILayout.Label("わざと足す往復の遅れ(ミリ秒)");
         delay = GUILayout.Toolbar(delay, Delays.Select(d => d.ToString()).ToArray(), GUILayout.Height(30));
         GUILayout.BeginHorizontal();
@@ -149,7 +155,7 @@ public class OnlineTestMenu : MonoBehaviour
         var joined = clients.Find(c => c.State == OnlineClient.ClientState.Joined);
         if (host != null || joined == null) return;
         DrawPlayers(joined.Players);
-        GUILayout.Label("ホストが始めるのを待っています");
+        GUILayout.Label($"{(joined.Mode == OnlineMode.Gunfight ? "ガンファイト" : "だるま")}の部屋です。ホストが始めるのを待っています");
     }
 
     void Join(OnlineRole role, int hands) => Try(() =>
@@ -190,6 +196,7 @@ public class OnlineTestMenu : MonoBehaviour
             RejectReason.VRTaken => "VRはもういます",
             RejectReason.Full => "満員です",
             RejectReason.Playing => "もう試合が始まっています",
+            RejectReason.Mode => "ガンファイトの部屋には、手側1人で入ってください",
             _ => "入れませんでした",
         },
     };

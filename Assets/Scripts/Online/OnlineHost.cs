@@ -6,7 +6,8 @@ using UnityEngine;
 
 /// <summary>
 /// 部屋を持つ側。入室を受け付けて、プレイヤーIDを割り当てる。
-/// VRがつながるまで、ほかの手側PCは入れない。このPCの手側は0人でもよい。
+/// だるま: VRがつながるまで、ほかの手側PCは入れない。このPCの手側は0人でもよい。
+/// ガンファイト: このPCと、入ってきたPCが1人ずつで、2人そろったら始められる。
 /// </summary>
 public class OnlineHost : IOnlineRoom
 {
@@ -33,11 +34,18 @@ public class OnlineHost : IOnlineRoom
     bool playing; // 試合中は、新しく入れない
     byte match;
     public bool HasVR => members.Values.Any(m => m.ids.Contains(Messages.VRPlayerId));
+    public OnlineMode Mode { get; }
+    /// <summary>ほかの手側PCが入れる。</summary>
+    public bool AcceptsHands => Mode == OnlineMode.Gunfight || HasVR;
+    /// <summary>試合を始められる顔ぶれがそろっている。</summary>
+    public bool CanStart => Mode == OnlineMode.Gunfight ? Players.Count == 2 : HasVR;
 
-    public OnlineHost(ITransport transport, int localHands)
+    public OnlineHost(ITransport transport, int localHands, OnlineMode mode = OnlineMode.Daruma)
     {
-        if (localHands < 0 || localHands > Messages.MaxHandsPerPC) throw new ArgumentOutOfRangeException(nameof(localHands));
+        if (localHands < 0 || localHands > Messages.MaxHandsPerPC || (mode == OnlineMode.Gunfight && localHands != 1))
+            throw new ArgumentOutOfRangeException(nameof(localHands));
         this.transport = transport;
+        Mode = mode;
         Ids = Enumerable.Range(0, localHands).Select(i => (byte)i).ToArray();
         transport.Received += OnReceived;
         transport.Disconnected += OnDisconnected;
@@ -61,10 +69,10 @@ public class OnlineHost : IOnlineRoom
         }
     }
 
-    /// <summary>全員で試合を始める。もう一度遊ぶときも使う。VRがいなければ何もしない。</summary>
+    /// <summary>全員で試合を始める。もう一度遊ぶときも使う。顔ぶれがそろっていなければ何もしない。</summary>
     public void StartMatch()
     {
-        if (playing || !HasVR) return;
+        if (playing || !CanStart) return;
         playing = true;
         match++;
         SendRoomState(); // 始まる時点の顔ぶれを、先に知らせる
@@ -135,7 +143,7 @@ public class OnlineHost : IOnlineRoom
             return;
         }
         members.Add(connection, new Member { ids = ids });
-        transport.Send(connection, Messages.Welcome(ids), reliable: true);
+        transport.Send(connection, Messages.Welcome(ids, Mode), reliable: true);
         SendRoomState();
     }
 
@@ -144,6 +152,7 @@ public class OnlineHost : IOnlineRoom
     {
         ids = null;
         if (playing) return RejectReason.Playing;
+        if (Mode == OnlineMode.Gunfight && (role != OnlineRole.Hand || hands != 1)) return RejectReason.Mode;
         if (role == OnlineRole.VR)
         {
             if (HasVR) return RejectReason.VRTaken;
@@ -151,7 +160,8 @@ public class OnlineHost : IOnlineRoom
             return null;
         }
         if (role != OnlineRole.Hand || hands < 1 || hands > Messages.MaxHandsPerPC) return RejectReason.BadRequest;
-        if (!HasVR) return RejectReason.NoVR;
+        if (!AcceptsHands) return RejectReason.NoVR;
+        if (Mode == OnlineMode.Gunfight && Players.Count >= 2) return RejectReason.Full;
         var used = Players.Select(p => p.Id).ToArray();
         var free = Enumerable.Range(0, Messages.MaxHands).Select(i => (byte)i).Except(used).Take(hands).ToArray();
         if (free.Length < hands) return RejectReason.Full;

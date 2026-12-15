@@ -28,6 +28,7 @@ public class OnlineClient : IOnlineRoom
     public RejectReason? Rejected { get; private set; }
     /// <summary>この端末に割り当てられたプレイヤーID。</summary>
     public byte[] Ids { get; private set; } = Array.Empty<byte>();
+    public OnlineMode Mode { get; private set; }
     public List<OnlinePlayer> Players { get; private set; } = new List<OnlinePlayer>();
     public int RoundTripMs => Mathf.RoundToInt(Mathf.Max(0f, roundTrip) * 1000f);
 
@@ -71,7 +72,7 @@ public class OnlineClient : IOnlineRoom
         switch (type)
         {
             case MessageType.Welcome:
-                Ids = Messages.ReadIds(reader);
+                (Ids, Mode) = Messages.ReadWelcome(reader);
                 State = ClientState.Joined;
                 break;
             case MessageType.Reject:
