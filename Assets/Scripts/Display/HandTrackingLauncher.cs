@@ -40,14 +40,26 @@ public static class HandTrackingLauncher
 
         try
         {
-            process = Process.Start(new ProcessStartInfo
+            var info = new ProcessStartInfo
             {
                 FileName = python,
                 Arguments = $"-X utf8 hand_aim.py --no-window --parent-pid {Process.GetCurrentProcess().Id}",
                 WorkingDirectory = folder,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            });
+            };
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+            {
+                // ふつうに起動すると、Unityが開いているソケットをPythonが受け継ぎ、
+                // Unityが閉じてもPythonが終わるまでポート(部屋の7777・7778など)が空かない。
+                // シェル経由なら受け継がない
+                info.UseShellExecute = true;
+                info.WindowStyle = ProcessWindowStyle.Hidden;
+            }
+            else
+            {
+                info.UseShellExecute = false;
+                info.CreateNoWindow = true;
+            }
+            process = Process.Start(info);
             Debug.Log($"手の認識を起動しました(出力は {Path.Combine(folder, "auto_run.log")})");
         }
         catch (Exception e)
