@@ -165,6 +165,7 @@ GameObject:
   - component: {fileID: 3959558143554038968}
   - component: {fileID: 2656451562331225545}
   - component: {fileID: 4682800127220351377}
+  - component: {fileID: 546994650956021840}
   m_Layer: 0
   m_Name: PT_Menhir_Rock_02_LOD2
   m_TagString: Untagged
@@ -266,6 +267,20 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: -108758478207115686, guid: e0fe1b80592a0144babd1bf297ad32ad, type: 3}
+--- !u!114 &546994650956021840
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6892846152554402458}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 043fcd97de9ad4e1eb13bea9e1650916, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Cover
+  blocksBullets: 0
+  durability: 0
 --- !u!1 &8391035051546296263
 GameObject:
   m_ObjectHideFlags: 0

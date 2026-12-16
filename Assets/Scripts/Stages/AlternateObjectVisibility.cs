@@ -1,6 +1,9 @@
 using System.Collections;
 using UnityEngine;
 
+/// <summary>
+/// 同じ位置にある2つのオブジェクトを交互に表示するコンポーネント。
+/// </summary>
 public class AlternateObjectVisibility : MonoBehaviour
 {
     public enum IntervalMode
