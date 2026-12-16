@@ -15,9 +15,12 @@ public class Bullet : MonoBehaviour
     Transform owner;
     float age;
 
-    /// <summary>今の位置から飛び始める。ownerには当たらない。</summary>
-    public void Launch(Vector3 direction, Transform owner)
+    bool harmless;
+
+    /// <summary>今の位置から飛び始める。ownerには当たらない。harmlessなら見た目だけで、当たっても何も起きない。</summary>
+    public void Launch(Vector3 direction, Transform owner, bool harmless = false)
     {
+        this.harmless = harmless;
         this.owner = owner;
         transform.rotation = Quaternion.LookRotation(direction);
     }
@@ -58,11 +61,14 @@ public class Bullet : MonoBehaviour
         // 最初から重なっていた場合は着弾点が入らないので、今の位置を使う
         var point = hit.distance > 0f ? hit.point : transform.position;
         if (impactPrefab != null) Instantiate(impactPrefab, point, Quaternion.identity);
-        if (hit.collider.TryGetComponent<Cover>(out var cover)) cover.TakeHit(point);
-        if (hit.collider.TryGetComponent<ShotTarget>(out var target)) target.Hit();
-        if (hit.collider.TryGetComponent<VRHealth>(out var vr)) vr.Hit();
-        if (hit.collider.TryGetComponent<Duelist>(out var duelist)) duelist.Hit(transform.position, transform.forward);
-        Impacted?.Invoke(hit);
+        if (!harmless)
+        {
+            if (hit.collider.TryGetComponent<Cover>(out var cover)) cover.TakeHit(point);
+            if (hit.collider.TryGetComponent<ShotTarget>(out var target)) target.Hit();
+            if (hit.collider.TryGetComponent<VRHealth>(out var vr)) vr.Hit();
+            if (hit.collider.TryGetComponent<Duelist>(out var duelist)) duelist.Hit(transform.position, transform.forward);
+            Impacted?.Invoke(hit);
+        }
         Destroy(gameObject);
     }
 }

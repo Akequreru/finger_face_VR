@@ -7,6 +7,7 @@ public static class GameScenes
     public const string Title = "Assets/Scenes/Title.unity";
     public const string Daruma = "Assets/Scenes/Test/ConnectTest.unity";
     public const string Gunfight = "Assets/Scenes/Test/GunfightTest.unity";
+    public const string OnlineTest = "Assets/Scenes/Test/OnlineTest.unity";
 
     public static void Load(string path)
     {

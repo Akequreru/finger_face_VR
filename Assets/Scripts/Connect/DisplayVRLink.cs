@@ -1,7 +1,7 @@
 using UnityEngine;
 
 /// <summary>
-/// 手の側のキャラと、VR側の仕組み(VRTarget)をつなぐ。仮の接続で、通信対戦では差し替える。
+/// 手の側のキャラと、VR側の仕組み(VRTarget)をつなぐ。オンラインでは、残機はホストが減らす(OnlineMatchを参照)。
 /// ・VRに撃たれる・見られると、残機が減る
 /// ・撃つと「動いた」扱いになる
 /// ・銃声は、だるまには撃った人の位置から、手の側には一定の音量で聞こえる(HandSpeakerを参照)
@@ -26,7 +26,7 @@ public class DisplayVRLink : MonoBehaviour
         target.onHit.AddListener(lives.Hit);
         target.onSpotted.AddListener(lives.Hit);
         character.Shot += OnShot;
-        HandSpeaker.Ensure();
+        if (!OnlineSession.InMatch) HandSpeaker.Ensure(); // オンラインでは、だるまは別の端末で聞く
         body = GetComponentsInChildren<Renderer>(true);
         layers = System.Array.ConvertAll(body, r => r.gameObject.layer);
     }

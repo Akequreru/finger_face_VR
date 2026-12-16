@@ -4,3 +4,4 @@ hand_landmarker.task
 *.part
 calibration_*.json
 lift_log*.csv
+auto_run.log

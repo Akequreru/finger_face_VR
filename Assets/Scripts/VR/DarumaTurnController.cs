@@ -221,7 +221,7 @@ public class DarumaTurnController : MonoBehaviour
         for (int i = 0; i < targets.Count; i++)
         {
             var t = targets[i];
-            if (!IsMoving(t) || !IsInSight(t, origin, forward))
+            if (Time.time - _stateStartTime < t.ExtraGrace || !IsMoving(t) || !IsInSight(t, origin, forward))
             {
                 _seenMoving.Remove(t);
                 continue;
@@ -253,7 +253,7 @@ public class DarumaTurnController : MonoBehaviour
     /// <summary>相手が「動いている」か（移動中、または撃つなどの動作をした直後）</summary>
     public bool IsMoving(VRTarget t)
     {
-        return t.Speed > moveSpeedThreshold || Time.time - t.LastActionTime < actionMoveWindow;
+        return (t.ReportedMoving ?? t.Speed > moveSpeedThreshold) || Time.time - t.LastActionTime < actionMoveWindow;
     }
 
     /// <summary>相手が見張りの範囲に入っていて、壁に隠れていないか</summary>
