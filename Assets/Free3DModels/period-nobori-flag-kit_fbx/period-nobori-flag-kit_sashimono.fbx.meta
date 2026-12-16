@@ -3,7 +3,12 @@ guid: e2fa94d86a0d04fd583eb1f923f23af4
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: M_period-nobori-flag-kit_sashimono-SS-SwapFace
+    second: {fileID: 2100000, guid: e9a687b4d34404ec1a6a14787889a1ec, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
