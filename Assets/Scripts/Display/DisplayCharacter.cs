@@ -73,14 +73,14 @@ public class DisplayCharacter : MonoBehaviour
     [SerializeField] float sideStep = 3f;
 
     [Header("覗く")]
-    [Tooltip("立っていて、目の前に目より高い遮蔽物があるとき、横に顔を出せる最大の距離(m)")]
-    [SerializeField] float leanDistance = 1.5f;
-    [SerializeField] float leanSpeed = 4f; // m/秒
-    [Tooltip("遮蔽物の端から、さらにこれだけ離れるまで出る(m)")]
+    [Tooltip("立っていて、目の前に目より高い遮蔽物があるとき、体を横に傾けられる最大の角度(度)")]
+    [SerializeField] float leanAngle = 35f;
+    [SerializeField] float leanSpeed = 150f; // 度/秒
+    [Tooltip("遮蔽物の端から、さらにこれだけ離れるまで頭を出す(m)")]
     [SerializeField] float leanMargin = 0.3f;
     [Tooltip("この距離(m)以内の遮蔽物を、目の前にあるとみなす")]
     [SerializeField] float leanReach = 4f;
-    float lean; // 今、右へ何mずれているか(左は負)
+    float lean; // 今、右へ何度傾いているか(左は負)
 
     bool reloadPose; // 銃をリロードの形にしている
     Vector3 gunRest;
@@ -148,7 +148,7 @@ public class DisplayCharacter : MonoBehaviour
         IsHiding = false;
         staggerUntil = 0f;
         pan = 0f;
-        lean = 0f; // 位置は呼び出し側が決め直す
+        lean = 0f;
         crouch = 0f;
         recoil = 0f;
         Crouch();
@@ -369,36 +369,24 @@ public class DisplayCharacter : MonoBehaviour
     }
 
     /// <summary>
-    /// 立っていて、目の前に目より高い遮蔽物があるとき、遮蔽物の端が近い側へ顔を出して、視界を確保する。
-    /// しゃがんでいるとき、動いているときは出さない(出ていれば戻る)。
-    /// 位置はずらした分だけ足し引きするので、移動と重ならない。
+    /// 立っていて、目の前に目より高い遮蔽物があるとき、遮蔽物の端が近い側へ体を傾けて、視界を確保する。
+    /// しゃがんでいるとき、動いているときは傾けない(傾いていれば戻る)。
+    /// 位置は動かさず、立つ・しゃがむと同じ姿勢の変化(BodyPose)なので、移動や隠れる動きと重ならない。
     /// </summary>
     void UpdateLean()
     {
         float target = IsHiding || IsMoving || IsStaggered ? 0f : LeanTarget();
-        float next = Mathf.MoveTowards(lean, target, leanSpeed * Time.deltaTime);
-        float step = next - lean;
-        if (Mathf.Approximately(step, 0f)) return;
-        if (Mathf.Abs(next) > Mathf.Abs(lean)) // 出ていく向きだけ、横が空いているか調べる
-        {
-            var direction = transform.right * Mathf.Sign(step);
-            var ahead = transform.position + direction * (Mathf.Abs(step) + bodyRadius);
-            if (CoverAhead(direction, Mathf.Abs(step) + bodyRadius) != null
-                || !Physics.Raycast(ahead + Vector3.up, Vector3.down, 2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                return;
-        }
-        transform.position += transform.right * step;
-        lean = next;
+        lean = Mathf.MoveTowards(lean, target, leanSpeed * Time.deltaTime);
     }
 
     /// <summary>
-    /// 覗かない位置から前を見て、目の高さより高い遮蔽物にふさがれていたら、その端を越えるまでの距離。
-    /// 端が近い側へ出る。ふさがれていなければ0。覗いている間も元の位置で調べるので、出たとたんに戻ることはない。
+    /// 傾けない姿勢から前を見て、目の高さより高い遮蔽物にふさがれていたら、その端を越えるのに必要な角度。
+    /// 端が近い側へ傾ける。ふさがれていなければ0。傾いている間も元の姿勢で調べるので、傾けたとたんに戻ることはない。
     /// </summary>
     float LeanTarget()
     {
         var eye = eyeCamera.transform;
-        var origin = eye.position - transform.right * lean;
+        var origin = transform.position + Vector3.up * (eye.position.y - transform.position.y); // 体の真上
         Cover blocker = null;
         float nearest = float.MaxValue;
         foreach (var hit in Physics.RaycastAll(origin, eye.forward, leanReach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
@@ -409,14 +397,16 @@ public class DisplayCharacter : MonoBehaviour
         }
         if (blocker == null) return 0f;
 
-        // 遮蔽物を横(自分の右向き)に見た広がり。中心は目から見てどれだけ右か
+        // 遮蔽物を横(自分の右向き)に見た広がり。中心は体から見てどれだけ右か
         var bounds = blocker.Bounds;
         var right = transform.right;
         float half = Mathf.Abs(right.x) * bounds.extents.x + Mathf.Abs(right.z) * bounds.extents.z;
         float middle = Vector3.Dot(bounds.center - origin, right);
         float toRight = middle + half + leanMargin; // 右の端を越えるまで
         float toLeft = half - middle + leanMargin;  // 左の端を越えるまで
-        return toRight < toLeft ? Mathf.Min(toRight, leanDistance) : -Mathf.Min(toLeft, leanDistance);
+        float arm = Mathf.Max(Vector3.Distance(eye.position, transform.position), 0.5f); // 足元から頭までの長さ
+        float Angle(float distance) => Mathf.Min(Mathf.Asin(Mathf.Clamp01(distance / arm)) * Mathf.Rad2Deg, leanAngle);
+        return toRight < toLeft ? Angle(toRight) : -Angle(toLeft);
     }
 
     void FaceCenter()
@@ -519,7 +509,7 @@ public class DisplayCharacter : MonoBehaviour
         recoil = Mathf.MoveTowards(recoil, 0f, Time.deltaTime / recoilRecoverSeconds);
         Crouch();
         var turn = Quaternion.Euler(0f, pan, 0f);
-        gun.localPosition = turn * (BodyPose.Lowered(gunRest, Height) + Vector3.back * (recoilDistance * recoil));
+        gun.localPosition = turn * (BodyPose.Tilt(lean) * BodyPose.Lowered(gunRest, Height) + Vector3.back * (recoilDistance * recoil));
         var eye = eyeCamera.transform; // 位置はCrouchが毎コマ戻すので、ここで回した位置にする
         eye.localPosition = turn * eye.localPosition;
         eye.localRotation = turn;
@@ -566,6 +556,6 @@ public class DisplayCharacter : MonoBehaviour
     void Crouch()
     {
         crouch = Mathf.MoveTowards(crouch, IsHiding ? 1f : 0f, Time.deltaTime / crouchSeconds);
-        pose.Apply(Height);
+        pose.Apply(Height, lean);
     }
 }
