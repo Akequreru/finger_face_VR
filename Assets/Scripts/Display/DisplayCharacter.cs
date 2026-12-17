@@ -83,6 +83,8 @@ public class DisplayCharacter : MonoBehaviour
     [Tooltip("傾けるだけでは足りない広い遮蔽物のために、体ごと横へずらせる最大の距離(m)")]
     [SerializeField] float leanShift = 2.5f;
     [SerializeField] float shiftSpeed = 3f; // m/秒
+    bool wasHiding;
+    float hideLean, hideShift; // 隠れ始めたときの傾き・ずれ(大きさ)
     float lean;  // 今、右へ何度傾いているか(左は負)
     float shift; // 今、右へ何mずれているか(左は負)。位置そのものは動かさず、姿勢として見た目と当たり判定をずらす
 
@@ -396,10 +398,12 @@ public class DisplayCharacter : MonoBehaviour
     void UpdateLean()
     {
         var target = IsHiding || IsMoving || IsStaggered ? Vector2.zero : LeanTarget();
-        // 隠れるときは速く戻す。走り出すときは、視点が急に動かないように、出るときと同じ速さで戻す
-        float back = IsHiding ? 4f : 1.5f;
-        float leanStep = (Mathf.Abs(target.x) < Mathf.Abs(lean) ? back : 1f) * leanSpeed * Time.deltaTime;
-        float shiftStep = (Mathf.Abs(target.y) < Mathf.Abs(shift) ? back : 1f) * shiftSpeed * Time.deltaTime;
+        // 隠れ始めたときの傾き・ずれを覚え、しゃがむのと同じ時間でちょうど0になるように戻す
+        if (IsHiding && !wasHiding) (hideLean, hideShift) = (Mathf.Abs(lean), Mathf.Abs(shift));
+        wasHiding = IsHiding;
+        // 走り出すときは、視点が急に動かないように、出るときの1.5倍で戻す
+        float leanStep = (IsHiding ? hideLean / crouchSeconds : Mathf.Abs(target.x) < Mathf.Abs(lean) ? 1.5f * leanSpeed : leanSpeed) * Time.deltaTime;
+        float shiftStep = (IsHiding ? hideShift / crouchSeconds : Mathf.Abs(target.y) < Mathf.Abs(shift) ? 1.5f * shiftSpeed : shiftSpeed) * Time.deltaTime;
         lean = Mathf.MoveTowards(lean, target.x, leanStep);
         float next = Mathf.MoveTowards(shift, target.y, shiftStep);
         if (Mathf.Abs(next) > Mathf.Abs(shift)) // ずれていく向きだけ、横が空いているか調べる
