@@ -20,18 +20,20 @@ public class BodyPose
     /// heightは背の高さ。立っているときを1とした比率。
     /// leanは足元を軸に、体を右へ傾ける角度(度。左は負)。頭と目と銃は傾いた位置に動く。
     /// 目のカメラと銃の向きは傾けない(視界を水平に保つ)。
+    /// shiftは、さらに体全体を右へずらす距離(m。左は負)。キャラの位置そのものは動かさない。
     /// </summary>
-    public void Apply(float height, float lean = 0f)
+    public void Apply(float height, float lean = 0f, float shift = 0f)
     {
         var tilt = Tilt(lean);
+        var slide = Vector3.right * shift;
         foreach (var (part, position, scale) in parts)
         {
-            part.localPosition = tilt * Lowered(position, height);
+            part.localPosition = tilt * Lowered(position, height) + slide;
             if (part.name == "Body") part.localScale = new Vector3(scale.x, scale.y * height, scale.z);
             if (part.name == "Body" || part.name == "Head") part.localRotation = tilt;
         }
         if (hitbox == null) return;
-        hitbox.center = tilt * Lowered(hitboxCenter, height);
+        hitbox.center = tilt * Lowered(hitboxCenter, height) + slide;
         hitbox.height = hitboxHeight * height;
     }
 
