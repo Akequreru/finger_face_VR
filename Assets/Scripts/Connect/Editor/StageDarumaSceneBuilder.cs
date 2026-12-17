@@ -33,8 +33,16 @@ public static class StageDarumaSceneBuilder
         var center = Vector3.zero;
         if (avatar != null)
         {
-            var bounds = new Bounds(avatar.position, Vector3.zero);
-            foreach (var renderer in avatar.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(renderer.bounds);
+            // 塔の体(Body)だけで測る。ほかの飾りが混ざると、中心がずれる
+            var body = avatar.Find("Body") ?? avatar;
+            var bounds = new Bounds(body.position, Vector3.zero);
+            bool first = true;
+            foreach (var renderer in body.GetComponentsInChildren<Renderer>())
+            {
+                if (first) bounds = renderer.bounds;
+                else bounds.Encapsulate(renderer.bounds);
+                first = false;
+            }
             center = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
             placement.eyeHeight = bounds.max.y - bounds.min.y + 0.5f;
             placement.bodyRadius = Mathf.Max(bounds.extents.x, bounds.extents.z);
@@ -55,33 +63,31 @@ public static class StageDarumaSceneBuilder
             covers++;
         }
 
-        // 手の側の出撃位置: SpawnPointのあるSushiWall
-        var starts = new System.Collections.Generic.List<Cover>();
-        foreach (var point in Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).Where(t => t.name == "SpawnPoint"))
+        // 手の側の出撃位置: SushiWallの遮蔽物すべて
+        int starts = 0;
+        foreach (var cover in Object.FindObjectsByType<Cover>(FindObjectsSortMode.None))
         {
-            var collider = point.GetComponentInParent<Collider>() ?? point.parent?.GetComponentInChildren<Collider>();
-            if (collider == null) continue;
-            var cover = collider.GetComponent<Cover>() ?? collider.gameObject.AddComponent<Cover>();
-            if (cover.GetComponent<StartCover>() == null) cover.gameObject.AddComponent<StartCover>();
-            starts.Add(cover);
+            if (!IsSushiWall(cover.transform) || cover.GetComponent<StartCover>() != null) continue;
+            cover.gameObject.AddComponent<StartCover>();
+            starts++;
         }
-        if (starts.Count > 0)
+        // 手の側の向きと最初の位置は、SpawnPointから中心を見る向き
+        var spawn = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).FirstOrDefault(t => t.name == "SpawnPoint");
+        if (spawn != null)
         {
-            var mean = starts.Aggregate(Vector3.zero, (sum, c) => sum + c.transform.position) / starts.Count;
-            var toHand = Vector3.ProjectOnPlane(mean - center, Vector3.up);
+            var toHand = Vector3.ProjectOnPlane(spawn.position - center, Vector3.up);
             placement.toHand = toHand;
-            // 手の側のキャラは、出撃位置の方から中心を向いて置く(上から見た画面の向きになる)
-            var rotation = Quaternion.LookRotation(-toHand);
+            var rotation = Quaternion.LookRotation(-toHand); // 中心(ダルマ)が奥になる
+            var start = new Vector3(spawn.position.x, GroundY(spawn.position), spawn.position.z);
             var players = Object.FindObjectsByType<PlayerScreen>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                 .OrderBy(p => p.name).ToArray();
             for (int i = 0; i < players.Length; i++)
-                players[i].transform.SetPositionAndRotation(
-                    new Vector3(mean.x, center.y, mean.z) + rotation * Vector3.right * (1.5f * i), rotation);
+                players[i].transform.SetPositionAndRotation(start + rotation * Vector3.right * (1.5f * i), rotation);
         }
-        else Debug.LogWarning("SpawnPointが見つからないので、出撃位置は中心から一番遠い遮蔽物になります");
+        else Debug.LogWarning("SpawnPointが見つからないので、手の側の向きはそのままです");
 
         DisplayPlayerSceneBuilder.BuildGoal();
-        Debug.Log($"TestStageのダルマ: 中心 {center}、遮蔽物 {covers}個(出撃位置 {starts.Count}個)、VRの目の高さ {placement.eyeHeight:F1}m");
+        Debug.Log($"TestStageのダルマ: 中心 {center}、遮蔽物 {covers}個(出撃位置 {starts}個)、VRの目の高さ {placement.eyeHeight:F1}m");
     }
 
     static bool IsObstacle(Transform t)
@@ -89,6 +95,23 @@ public static class StageDarumaSceneBuilder
         for (; t != null; t = t.parent)
             if (t.name == "Obstacles" || t.name.StartsWith("SushiWall")) return true;
         return false;
+    }
+
+    static bool IsSushiWall(Transform t)
+    {
+        for (; t != null; t = t.parent)
+            if (t.name.StartsWith("SushiWall")) return true;
+        return false;
+    }
+
+    /// <summary>pointの真下の床の高さ。見つからなければpointの高さ。</summary>
+    static float GroundY(Vector3 point)
+    {
+        Physics.SyncTransforms();
+        float y = float.NegativeInfinity;
+        foreach (var hit in Physics.RaycastAll(point + Vector3.up * 10f, Vector3.down, 30f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            if (hit.collider.GetComponentInParent<Cover>() == null && hit.point.y > y && hit.point.y <= point.y + 1f) y = hit.point.y;
+        return float.IsNegativeInfinity(y) ? point.y : y;
     }
 
     static bool IsUnder(Transform t, Transform ancestor) => ancestor != null && t.IsChildOf(ancestor);
