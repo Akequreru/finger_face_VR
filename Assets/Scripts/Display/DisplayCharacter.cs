@@ -265,7 +265,10 @@ public class DisplayCharacter : MonoBehaviour
         path.Clear();
         if (IsDuel) return; // その場でしゃがむ
         var cover = NearestCover();
-        if (cover != null) WalkTo(cover);
+        // すでにその遮蔽物の裏にいるなら、歩かずにその場でしゃがむ(体を出していても、傾きとずれが戻るだけ)
+        if (cover == null || Flat(HidePoint(cover) - transform.position).magnitude < 0.5f) return;
+        CommitShift(); // 離れた遮蔽物へ行くなら、出ている位置から歩き出す
+        WalkTo(cover);
     }
 
     /// <summary>
@@ -378,11 +381,11 @@ public class DisplayCharacter : MonoBehaviour
     /// <summary>
     /// 体をずらした状態から歩き出すとき、ずれた分を実際の位置にする。
     /// そうしないと、見た目が一度中心へ戻ってから進むことになる。
-    /// その場でしゃがむだけ(ガンファイトの隠れる)のときは、遮蔽物の裏に戻るので、位置にはしない。
+    /// 遮蔽物の裏でしゃがむだけのときは、遮蔽物の裏に戻るので、位置にはしない(呼ばない)。
     /// </summary>
     void CommitShift()
     {
-        if (Mathf.Approximately(shift, 0f) || !IsMoving || (IsDuel && IsHiding)) return;
+        if (Mathf.Approximately(shift, 0f)) return;
         var moved = transform.position + transform.right * shift;
         if (!Physics.Raycast(moved + Vector3.up, Vector3.down, 2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return; // 床の外
         transform.position = moved;
@@ -545,7 +548,7 @@ public class DisplayCharacter : MonoBehaviour
     void Update()
     {
         if (!IsAlive) return;
-        CommitShift();
+        if (IsMoving && !IsHiding) CommitShift(); // 隠れる動きは、SetHidingで必要なときだけ
         ContinueWalking();
         FollowPath();
         UpdateLean();
