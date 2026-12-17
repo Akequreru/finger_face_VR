@@ -15,6 +15,9 @@ public static class StageDarumaSceneBuilder
     const string BaseScene = "Assets/Scenes/Stages/TestStage.unity";
     const string ScenePath = "Assets/Scenes/Stages/TestStageDaruma.unity";
 
+    /// <summary>一番遠い遮蔽物から、この距離(m)以内のものを同じ列として出撃位置にする。</summary>
+    const float RowDepth = 3f;
+
     static ConnectSceneBuilder.Placement placement;
 
     [MenuItem("Tools/Connect/Create TestStage Daruma Scene")]
@@ -63,7 +66,7 @@ public static class StageDarumaSceneBuilder
             covers++;
         }
 
-        // 手の側の出撃位置: 中心から遠い遮蔽物(一番遠いものの65%以上の距離)と、SpawnPointのある遮蔽物
+        // 手の側の出撃位置: 中心から一番遠い列(最遠からRowDepth以内)の遮蔽物だけ
         var all = Object.FindObjectsByType<Cover>(FindObjectsSortMode.None);
         float Distance(Cover c) => Vector3.ProjectOnPlane(c.GetComponent<Collider>().bounds.center - center, Vector3.up).magnitude;
         float farthest = all.Length == 0 ? 0f : all.Max(Distance);
@@ -72,8 +75,7 @@ public static class StageDarumaSceneBuilder
         var report = new System.Text.StringBuilder();
         foreach (var cover in all.OrderByDescending(Distance))
         {
-            bool far = Distance(cover) >= farthest * 0.65f
-                || (spawnPoint != null && IsSameWall(cover.transform, spawnPoint));
+            bool far = Distance(cover) >= farthest - RowDepth;
             if (cover.TryGetComponent<StartCover>(out var mark) && !far) Object.DestroyImmediate(mark);
             if (far && cover.GetComponent<StartCover>() == null) cover.gameObject.AddComponent<StartCover>();
             if (far) starts++;
