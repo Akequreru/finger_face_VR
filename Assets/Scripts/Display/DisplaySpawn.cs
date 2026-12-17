@@ -94,9 +94,11 @@ public class DisplaySpawn : MonoBehaviour
         center = FindCenter();
         float rearmost = 0f;
         foreach (var cover in covers) rearmost = Mathf.Max(rearmost, DistanceFromCenter(cover));
+        bool hasStarts = false; // ステージが出撃位置を決めているなら、そこだけ
+        foreach (var cover in covers) hasStarts |= cover.GetComponent<StartCover>() != null;
         foreach (var cover in covers)
         {
-            if (DistanceFromCenter(cover) < rearmost - rowDepth) continue;
+            if (hasStarts ? cover.GetComponent<StartCover>() == null : DistanceFromCenter(cover) < rearmost - rowDepth) continue;
             var point = PointBehind(cover);
             var marker = MakeMarker(point);
             marker.enabled = wait <= 0f; // 待っている間は見せない
