@@ -12,8 +12,6 @@ py -3.11 -m venv .venv
 
 ## 実行
 
-**Macでの注意**: Unityから直接起動したPythonは、カメラの許可が要るが、Unityは許可の一覧に出ない。そのためMacでは、自動起動はターミナル経由になる(初回は、ターミナルのカメラ使用を聞かれるので許可する。窓は最小化される)。それでも「cameraを開けません」と出るときは、ターミナルで `cd Tools/hand_tracking && .venv/bin/python hand_aim.py --no-window` を先に起動しておけば、Unityはそれを使う。
-
 Unityで`HandAimReceiver`のあるシーンを再生すると、`hand_aim.py --no-window`が動いていなければ自動で起動する(ビルドしたアプリでも同じ。アプリの置き場所かその上のフォルダーに`Tools/hand_tracking`があるときだけ)。出力は`auto_run.log`に書かれる。エディターでは再生を止めても動き続けるので、次の再生ではすぐ使える。Unityを閉じると終わる。自動で起動させたくないときは、`HandAimReceiver`の`Launch Python`を外すか、アプリを`-no-hand-tracking`付きで起動する。すでに手で起動していれば、二重には起動しない。
 
 手で起動する場合:
