@@ -56,6 +56,48 @@ public static class OnlineTestSceneBuilder
         if (BuildAndroid(BuildOptions.None)) InstallPhone();
     }
 
+    // このPCで、スマホVRの役を動かすアプリ。エディタ(ホスト)と同時に動かせる
+#if UNITY_EDITOR_OSX
+    const string PcVrPath = "Builds/PhoneVRonPC/PhoneVR.app";
+    const BuildTarget PcVrTarget = BuildTarget.StandaloneOSX;
+#else
+    const string PcVrPath = "Builds/PhoneVRonPC/PhoneVR.exe";
+    const BuildTarget PcVrTarget = BuildTarget.StandaloneWindows64;
+#endif
+
+    /// <summary>
+    /// スマホVRの役をこのPCのアプリとして作って起動する(-phonevr付き)。
+    /// ホストはUnityエディタで再生すればよく、スマホがなくても、ホストとVRを1台で試せる。
+    /// </summary>
+    [MenuItem("Tools/Online/Build And Launch Phone VR On This PC")]
+    public static void BuildAndLaunchOnPc()
+    {
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        var target = EditorUserBuildSettings.activeBuildTarget;
+        var report = BuildPipeline.BuildPlayer(new[] { ScenePath, GameScenes.Daruma }, PcVrPath, PcVrTarget, BuildOptions.None);
+        Debug.Log($"{PcVrPath}: {report.summary.result}");
+        if (EditorUserBuildSettings.activeBuildTarget != target)
+            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildPipeline.GetBuildTargetGroup(target), target);
+        if (report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded) LaunchOnPc();
+    }
+
+    /// <summary>作ってあるアプリを、ビルドし直さずに起動する。複数起動もできる。</summary>
+    [MenuItem("Tools/Online/Launch Phone VR On This PC")]
+    public static void LaunchOnPc()
+    {
+        var path = System.IO.Path.GetFullPath(PcVrPath);
+        if (!System.IO.File.Exists(path) && !System.IO.Directory.Exists(path))
+        {
+            Debug.LogWarning($"{PcVrPath} がありません。Build And Launch Phone VR On This PC を先に実行してください");
+            return;
+        }
+#if UNITY_EDITOR_OSX
+        System.Diagnostics.Process.Start("open", $"-n \"{path}\" --args -phonevr"); // -n: すでに動いていても、もう1つ起動する
+#else
+        System.Diagnostics.Process.Start(path, "-phonevr");
+#endif
+    }
+
     static bool BuildWindows(BuildOptions options)
     {
         var report = BuildPipeline.BuildPlayer(new[] { ScenePath, GameScenes.Daruma, GameScenes.Gunfight }, ExePath, BuildTarget.StandaloneWindows64, options);
