@@ -24,8 +24,6 @@ public static class ConnectSceneBuilder
         public bool drawBody = true;
         /// <summary>仮の姿の代わりに、VRの向き(左右)に合わせて回すステージのモデル。顔が+Zを向くとして置き直す。</summary>
         public Transform follower;
-        /// <summary>VRの頭と仮の姿ができた後に呼ぶ。ステージ側で、頭を使う飾りを足すため。</summary>
-        public System.Action<Transform> afterBuild;
     }
 
     [MenuItem("Tools/Connect/Create Connect Test Scene")]
@@ -125,8 +123,8 @@ public static class ConnectSceneBuilder
         {
             // 中心の真上にあるので、VRFigureの回転で、その場で向きが変わる
             place.follower.SetParent(root.transform, true);
+            place.follower.localRotation = Quaternion.identity;
         }
-        place.afterBuild?.Invoke(head);
         if (!place.drawBody) return;
         float eyeHeight = place.eyeHeight, radius = place.bodyRadius;
         var red = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Display/Target.mat");
