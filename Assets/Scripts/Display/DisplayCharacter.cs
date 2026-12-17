@@ -376,7 +376,9 @@ public class DisplayCharacter : MonoBehaviour
     void UpdateLean()
     {
         float target = IsHiding || IsMoving || IsStaggered ? 0f : LeanTarget();
-        lean = Mathf.MoveTowards(lean, target, leanSpeed * Time.deltaTime);
+        // 戻るのは速く(しゃがむ・走り出すときに、傾きが残って遅れないように)
+        float speed = Mathf.Abs(target) < Mathf.Abs(lean) ? leanSpeed * 4f : leanSpeed;
+        lean = Mathf.MoveTowards(lean, target, speed * Time.deltaTime);
     }
 
     /// <summary>
