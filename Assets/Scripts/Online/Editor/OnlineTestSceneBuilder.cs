@@ -46,6 +46,16 @@ public static class OnlineTestSceneBuilder
         if (windows || android) EditorUtility.RevealInFinder("Builds");
     }
 
+    /// <summary>
+    /// スマホ(Android)だけを作って、つながっているスマホに入れる。PC側はUnityエディタで再生して遊ぶので、ビルドしない。
+    /// </summary>
+    [MenuItem("Tools/Online/Build Phone And Install")]
+    public static void BuildPhoneAndInstall()
+    {
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        if (BuildAndroid(BuildOptions.None)) InstallPhone();
+    }
+
     static bool BuildWindows(BuildOptions options)
     {
         var report = BuildPipeline.BuildPlayer(new[] { ScenePath, GameScenes.Daruma, GameScenes.Gunfight }, ExePath, BuildTarget.StandaloneWindows64, options);
