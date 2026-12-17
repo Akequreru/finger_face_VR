@@ -53,7 +53,7 @@ public static class StageDarumaSceneBuilder
             placement.eyeHeight = bounds.max.y - bounds.min.y + 0.5f;
             placement.bodyRadius = Mathf.Max(bounds.extents.x, bounds.extents.z);
 
-            // 目はダルマのモデルの顔の高さ。ダルマ本人は自分の体の中から見るので、モデルは裏側が見えず透ける
+            // 目はダルマのモデルの顔の高さ
             var daruma = avatar.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name.Contains("daruma"));
             if (daruma != null)
             {
@@ -72,6 +72,13 @@ public static class StageDarumaSceneBuilder
                 }
             }
             else Debug.LogWarning("ダルマのモデル(名前にdarumaを含む)が見つからないので、目は塔の上に置きます");
+
+            if (daruma != null)
+            {
+                // ダルマ本人の画面には映さない。顔も透けて見える。向きはVRに合わせて回す
+                foreach (var renderer in daruma.GetComponentsInChildren<Renderer>()) renderer.gameObject.layer = PCVRControl.HandOnlyLayer;
+                placement.follower = daruma;
+            }
 
             // 下に積んである塔は、VR本人の画面には映さない(手の側からは見える)
             foreach (var renderer in body.GetComponentsInChildren<Renderer>()) renderer.gameObject.layer = PCVRControl.HandOnlyLayer;
