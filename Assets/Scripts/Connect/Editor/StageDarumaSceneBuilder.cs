@@ -21,6 +21,11 @@ public static class StageDarumaSceneBuilder
     /// <summary>ダルマのモデルの高さのうち、目がある所(0が足元、1が頭のてっぺん)。</summary>
     const float EyeRatio = 0.6f;
 
+    /// <summary>ダルマのモデルの顔が+Zを向くように回す角度(度)。顔が違う向きなら変える(右に90度回すなら90)。</summary>
+    const float FaceYaw = 0f;
+    /// <summary>黒目の位置: 顔の幅に対する、中心からの左右の距離と、大きさ。</summary>
+    const float PupilSpread = 0.17f, PupilSize = 0.09f;
+
     static ConnectSceneBuilder.Placement placement;
 
     [MenuItem("Tools/Connect/Create TestStage Daruma Scene")]
@@ -57,6 +62,7 @@ public static class StageDarumaSceneBuilder
             var daruma = avatar.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name.Contains("daruma"));
             if (daruma != null)
             {
+                daruma.rotation = Quaternion.Euler(0f, FaceYaw, 0f); // 回した後の大きさで測る
                 var darumaBounds = new Bounds(daruma.position, Vector3.zero);
                 bool any = false;
                 foreach (var renderer in daruma.GetComponentsInChildren<Renderer>())
@@ -78,12 +84,15 @@ public static class StageDarumaSceneBuilder
                 // ダルマ本人の画面には映さない。顔も透けて見える。向きはVRに合わせて回す
                 foreach (var renderer in daruma.GetComponentsInChildren<Renderer>()) renderer.gameObject.layer = PCVRControl.HandOnlyLayer;
                 placement.follower = daruma;
+                placement.afterBuild = head => BuildEyes(daruma, head);
             }
 
             // 下に積んである塔は、VR本人の画面には映さない(手の側からは見える)
             foreach (var renderer in body.GetComponentsInChildren<Renderer>()) renderer.gameObject.layer = PCVRControl.HandOnlyLayer;
             // 塔の当たり判定は、弾をVRの体として受けられないので外し、カプセルに任せる
-            foreach (var collider in avatar.GetComponentsInChildren<Collider>()) collider.enabled = false;
+            // (ダルマのモデルのものは、黒目の位置を測るのに使うので、後で外す)
+            foreach (var collider in avatar.GetComponentsInChildren<Collider>())
+                if (daruma == null || !collider.transform.IsChildOf(daruma)) collider.enabled = false;
         }
         else Debug.LogWarning("VRObjects/VRAvatarが見つからないので、VRはステージの原点に置きます");
         new GameObject("FieldCenter").AddComponent<FieldCenter>().transform.position = center;
@@ -160,6 +169,54 @@ public static class StageDarumaSceneBuilder
             if (hit.collider.GetComponentInParent<Cover>() == null && hit.point.y > y && hit.point.y <= point.y + 1f) y = hit.point.y;
         return float.IsNegativeInfinity(y) ? point.y : y;
     }
+
+    /// <summary>ダルマの顔に黒目を2つ置き、VRの視線の上下に合わせて動かす。</summary>
+    static void BuildEyes(Transform daruma, Transform head)
+    {
+        Physics.SyncTransforms();
+        var bounds = new Bounds(daruma.position, Vector3.zero);
+        bool any = false;
+        foreach (var renderer in daruma.GetComponentsInChildren<Renderer>())
+        {
+            if (!any) bounds = renderer.bounds;
+            else bounds.Encapsulate(renderer.bounds);
+            any = true;
+        }
+        if (!any) return;
+
+        var black = DisplayPlayerSceneBuilder.MakeMaterial("Pupil", Color.black);
+        var pupils = new System.Collections.Generic.List<Transform>();
+        float eyeY = bounds.min.y + bounds.size.y * EyeRatio;
+        foreach (float side in new[] { -1f, 1f })
+        {
+            var from = new Vector3(bounds.center.x + side * bounds.size.x * PupilSpread, eyeY, bounds.max.z + 1f);
+            Vector3 point = new Vector3(from.x, eyeY, bounds.max.z - bounds.extents.z * 0.1f), normal = Vector3.forward;
+            foreach (var hit in Physics.RaycastAll(from, Vector3.back, bounds.size.z + 2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                if (hit.collider.transform.IsChildOf(daruma) && hit.point.z > point.z - bounds.size.z) { point = hit.point; normal = hit.normal; break; }
+
+            var pupil = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            pupil.name = side < 0 ? "PupilL" : "PupilR";
+            Object.DestroyImmediate(pupil.GetComponent<Collider>());
+            pupil.layer = PCVRControl.HandOnlyLayer;
+            pupil.GetComponent<Renderer>().sharedMaterial = black;
+            pupil.transform.SetParent(daruma, true);
+            pupil.transform.position = point + normal * bounds.size.x * 0.005f;
+            pupil.transform.rotation = Quaternion.LookRotation(normal);
+            float size = bounds.size.x * PupilSize;
+            pupil.transform.localScale = new Vector3(size, size, size * 0.3f).Div(daruma.lossyScale); // 面にそった薄い円盤
+            pupils.Add(pupil.transform);
+        }
+
+        var eyes = daruma.gameObject.AddComponent<DarumaEyes>();
+        eyes.head = head;
+        eyes.pupils = pupils.ToArray();
+        eyes.range = bounds.size.y * 0.06f;
+
+        foreach (var collider in daruma.GetComponentsInChildren<Collider>()) collider.enabled = false;
+        Debug.Log($"ダルマの黒目を置きました(顔の向きは+Z、FaceYaw={FaceYaw})");
+    }
+
+    static Vector3 Div(this Vector3 a, Vector3 b) => new Vector3(a.x / b.x, a.y / b.y, a.z / b.z);
 
     static bool IsUnder(Transform t, Transform ancestor) => ancestor != null && t.IsChildOf(ancestor);
 
