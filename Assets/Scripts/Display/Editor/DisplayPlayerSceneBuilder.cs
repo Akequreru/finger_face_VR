@@ -46,9 +46,9 @@ public static class DisplayPlayerSceneBuilder
         }
         else
         {
-            AssetDatabase.DeleteAsset(scenePath);
-            AssetDatabase.CopyAsset(baseScene, scenePath);
-            scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            // 消して複製すると、シーンのIDが変わってビルドの一覧とずれるので、上書き保存にする
+            scene = EditorSceneManager.OpenScene(baseScene, OpenSceneMode.Single);
+            EditorSceneManager.SaveScene(scene, scenePath);
             // 土台のカメラと耳は、キャラのものと重ならないように外す
             foreach (var camera in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 camera.enabled = false;

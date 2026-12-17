@@ -42,7 +42,7 @@ public class OnlineMatch : MonoBehaviour
         board.BeginOnline(this);
         health = FindAnyObjectByType<VRHealth>();
         health.ReportHit = () => Report(new GameEvent(GameEventType.HitVR, room.Ids[0]));
-        covers = FindObjectsByType<Cover>().OrderBy(c => c.name, System.StringComparer.Ordinal).ToArray();
+        covers = SpawnCovers();
         vr = FindAnyObjectByType<DarumaTurnController>();
         attack = vr.GetComponent<VRAttackController>();
 
@@ -75,6 +75,19 @@ public class OnlineMatch : MonoBehaviour
         room.VRReceived += OnVR;
         room.EventReceived += OnEvent;
         room.ScoreReceived += ShowScore;
+    }
+
+    /// <summary>
+    /// 出撃位置になる遮蔽物を、どの端末でも同じ順番で返す。
+    /// 同じ名前の遮蔽物があるステージでは、名前だけだと順番が端末ごとに変わりうるので、位置でも並べる。
+    /// </summary>
+    static Cover[] SpawnCovers()
+    {
+        var all = FindObjectsByType<Cover>();
+        var starts = all.Where(c => c.GetComponent<StartCover>() != null).ToArray();
+        return (starts.Length > 0 ? starts : all)
+            .OrderBy(c => c.name, System.StringComparer.Ordinal)
+            .ThenBy(c => c.transform.position.x).ThenBy(c => c.transform.position.z).ToArray();
     }
 
     void AddHand(byte id, GameObject player)

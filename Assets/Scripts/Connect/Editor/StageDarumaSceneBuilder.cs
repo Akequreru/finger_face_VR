@@ -117,13 +117,17 @@ public static class StageDarumaSceneBuilder
             report.AppendLine($"  {(far ? "出撃" : "    ")} {Distance(cover):F1}m {Path(cover.transform)}");
         }
         Debug.Log($"遮蔽物の一覧(中心からの距離):\n{report}");
-        // 手の側の向きと最初の位置は、SpawnPointから中心を見る向き
+        // 手の側の最初の位置はSpawnPoint。そこから中心を見る
         var spawn = spawnPoint;
         if (spawn != null)
         {
-            var toHand = Vector3.ProjectOnPlane(spawn.position - center, Vector3.up);
+            // SpawnPointは扇の右端にあるので、向きは出撃位置全体の真ん中から決める
+            var marks = Object.FindObjectsByType<StartCover>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var middle = marks.Length == 0 ? spawn.position
+                : marks.Aggregate(Vector3.zero, (sum, m) => sum + m.transform.position) / marks.Length;
+            var toHand = Vector3.ProjectOnPlane(middle - center, Vector3.up);
             placement.toHand = toHand;
-            var rotation = Quaternion.LookRotation(-toHand); // 中心(ダルマ)が奥になる
+            var rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(center - spawn.position, Vector3.up)); // 中心(ダルマ)が奥になる
             var start = new Vector3(spawn.position.x, GroundY(spawn.position), spawn.position.z);
             var players = Object.FindObjectsByType<PlayerScreen>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                 .OrderBy(p => p.name).ToArray();

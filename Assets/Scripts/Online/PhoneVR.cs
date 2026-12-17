@@ -122,7 +122,12 @@ public class PhoneVR : MonoBehaviour
     }
 
     /// <summary>今向いている方を、フィールドに背中を向けた向きにする。</summary>
-    void Recenter() => rig.rotation = Quaternion.Euler(0f, -transform.localEulerAngles.y, 0f);
+    void Recenter()
+    {
+        var anchor = GetComponent<DarumaTurnController>()?.fieldAnchor; // フィールドの方を向いている
+        float away = anchor != null ? anchor.eulerAngles.y + 180f : 0f;
+        rig.rotation = Quaternion.Euler(0f, away - transform.localEulerAngles.y, 0f);
+    }
 
     /// <summary>普通の画面に戻す。部屋を選ぶ間は、画面を指で触るため。</summary>
     public static void ShowFlat()
