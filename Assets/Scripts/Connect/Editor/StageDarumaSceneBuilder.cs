@@ -90,7 +90,7 @@ public static class StageDarumaSceneBuilder
 
         // 遮蔽物
         int covers = 0;
-        var colliders = Object.FindObjectsByType<Collider>(FindObjectsSortMode.None)
+        var colliders = Object.FindObjectsByType<Collider>(FindObjectsInactive.Include, FindObjectsSortMode.None) // 開閉で隠れている側の傘も
             .Where(c => !c.isTrigger && !(c is TerrainCollider) && IsObstacle(c.transform) && !IsUnder(c.transform, avatar));
         foreach (var collider in colliders)
         {
@@ -100,7 +100,9 @@ public static class StageDarumaSceneBuilder
         }
 
         // 手の側の出撃位置: 中心から一番遠い列(最遠からRowDepth以内)の遮蔽物だけ
-        var all = Object.FindObjectsByType<Cover>(FindObjectsSortMode.None);
+        // 傘(Umbrellas)は視界をふさぐだけで、出撃位置にはしない
+        var all = Object.FindObjectsByType<Cover>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            .Where(c => !IsUnder(c.transform, FindDeep("Umbrellas"))).ToArray();
         float Distance(Cover c) => Vector3.ProjectOnPlane(c.GetComponent<Collider>().bounds.center - center, Vector3.up).magnitude;
         float farthest = all.Length == 0 ? 0f : all.Max(Distance);
         var spawnPoint = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).FirstOrDefault(t => t.name == "SpawnPoint");
@@ -160,6 +162,9 @@ public static class StageDarumaSceneBuilder
             if (hit.collider.GetComponentInParent<Cover>() == null && hit.point.y > y && hit.point.y <= point.y + 1f) y = hit.point.y;
         return float.IsNegativeInfinity(y) ? point.y : y;
     }
+
+    static Transform FindDeep(string name) =>
+        Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(t => t.name == name);
 
     static bool IsUnder(Transform t, Transform ancestor) => ancestor != null && t.IsChildOf(ancestor);
 

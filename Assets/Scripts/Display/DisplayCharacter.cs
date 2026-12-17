@@ -381,9 +381,10 @@ public class DisplayCharacter : MonoBehaviour
     void UpdateLean()
     {
         var target = IsHiding || IsMoving || IsStaggered ? Vector2.zero : LeanTarget();
-        // 戻るのは速く(しゃがむ・走り出すときに、傾きが残って遅れないように)
-        float leanStep = (Mathf.Abs(target.x) < Mathf.Abs(lean) ? 4f : 1f) * leanSpeed * Time.deltaTime;
-        float shiftStep = (Mathf.Abs(target.y) < Mathf.Abs(shift) ? 4f : 1f) * shiftSpeed * Time.deltaTime;
+        // 隠れるときは速く戻す。走り出すときは、視点が急に動かないように、出るときと同じ速さで戻す
+        float back = IsHiding ? 4f : 1.5f;
+        float leanStep = (Mathf.Abs(target.x) < Mathf.Abs(lean) ? back : 1f) * leanSpeed * Time.deltaTime;
+        float shiftStep = (Mathf.Abs(target.y) < Mathf.Abs(shift) ? back : 1f) * shiftSpeed * Time.deltaTime;
         lean = Mathf.MoveTowards(lean, target.x, leanStep);
         float next = Mathf.MoveTowards(shift, target.y, shiftStep);
         if (Mathf.Abs(next) > Mathf.Abs(shift)) // ずれていく向きだけ、横が空いているか調べる
