@@ -20,8 +20,36 @@ public class PhoneVR : MonoBehaviour
         Application.isMobilePlatform || CommandLine
 #if UNITY_EDITOR
         || UnityEditor.EditorPrefs.GetBool(EditorKey) // エディタでは、メニュー Tools/Online/Phone VR Mode で切り替える
+        || IsPlayModeClone
 #endif
         ;
+
+#if UNITY_EDITOR
+    /// <summary>
+    /// Multiplayer Play Modeの、複製エディタ(バーチャルプレイヤー)か。複製ならスマホVR役にする。
+    /// パッケージの有無に左右されないように、反射で調べる。パッケージがなければfalse。
+    /// </summary>
+    static bool IsPlayModeClone
+    {
+        get
+        {
+            try
+            {
+                foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    var type = assembly.GetType("Unity.Multiplayer.Playmode.CurrentPlayer");
+                    if (type == null) continue;
+                    if (type.GetProperty("IsMainEditor")?.GetValue(null) is bool main && !main) return true;
+                    if (type.GetMethod("ReadOnlyTags", Type.EmptyTypes)?.Invoke(null, null) is string[] tags
+                        && Array.IndexOf(tags, "phonevr") >= 0) return true;
+                    return false;
+                }
+            }
+            catch (Exception) { }
+            return false;
+        }
+    }
+#endif
 
     static readonly bool CommandLine = Array.IndexOf(Environment.GetCommandLineArgs(), "-phonevr") >= 0;
 #if UNITY_EDITOR
