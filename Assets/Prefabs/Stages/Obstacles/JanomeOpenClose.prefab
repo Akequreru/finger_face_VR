@@ -51,7 +51,7 @@ MonoBehaviour:
   startWithObjectAActive: 1
   intervalMode: 0
   invisibleTime: 10
-  visibleTime: 5
+  visibleTime: 10
   minRandomInterval: 1
   maxRandomInterval: 4
 --- !u!1001 &662977863221725096
