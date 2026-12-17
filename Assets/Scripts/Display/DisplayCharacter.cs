@@ -81,7 +81,7 @@ public class DisplayCharacter : MonoBehaviour
     [Tooltip("この距離(m)以内の遮蔽物を、目の前にあるとみなす")]
     [SerializeField] float leanReach = 4f;
     [Tooltip("傾けるだけでは足りない広い遮蔽物のために、体ごと横へずらせる最大の距離(m)")]
-    [SerializeField] float leanShift = 1.5f;
+    [SerializeField] float leanShift = 2.5f;
     [SerializeField] float shiftSpeed = 3f; // m/秒
     float lean;  // 今、右へ何度傾いているか(左は負)
     float shift; // 今、右へ何mずれているか(左は負)。位置そのものは動かさず、姿勢として見た目と当たり判定をずらす
@@ -374,6 +374,21 @@ public class DisplayCharacter : MonoBehaviour
     }
 
     /// <summary>
+    /// 体をずらした状態から歩き出すとき、ずれた分を実際の位置にする。
+    /// そうしないと、見た目が一度中心へ戻ってから進むことになる。
+    /// その場でしゃがむだけ(ガンファイトの隠れる)のときは、遮蔽物の裏に戻るので、位置にはしない。
+    /// </summary>
+    void CommitShift()
+    {
+        if (Mathf.Approximately(shift, 0f) || !IsMoving || (IsDuel && IsHiding)) return;
+        var moved = transform.position + transform.right * shift;
+        if (!Physics.Raycast(moved + Vector3.up, Vector3.down, 2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return; // 床の外
+        transform.position = moved;
+        shift = 0f; // 見た目の位置は変わらない(位置に移した分、ずれを0にする)
+        pose.Apply(Height, lean, 0f);
+    }
+
+    /// <summary>
     /// 立っていて、目の前に目より高い遮蔽物があるとき、遮蔽物の端が近い側へ体を傾けて、視界を確保する。
     /// しゃがんでいるとき、動いているときは傾けない(傾いていれば戻る)。
     /// 位置は動かさず、立つ・しゃがむと同じ姿勢の変化(BodyPose)なので、移動や隠れる動きと重ならない。
@@ -390,7 +405,10 @@ public class DisplayCharacter : MonoBehaviour
         if (Mathf.Abs(next) > Mathf.Abs(shift)) // ずれていく向きだけ、横が空いているか調べる
         {
             var direction = transform.right * Mathf.Sign(next);
-            if (CoverAhead(direction, Mathf.Abs(next) + bodyRadius) != null) return;
+            // 体は見た目だけずれるので、横にすぐ遮蔽物があるときだけ止める(細めの球で調べる)
+            if (Physics.SphereCast(transform.position + Vector3.up * 0.6f, 0.2f, direction, out var side, Mathf.Abs(next) + 0.2f)
+                && side.collider.TryGetComponent<Cover>(out _))
+                return;
         }
         shift = next;
     }
@@ -523,6 +541,7 @@ public class DisplayCharacter : MonoBehaviour
     void Update()
     {
         if (!IsAlive) return;
+        CommitShift();
         ContinueWalking();
         FollowPath();
         UpdateLean();
