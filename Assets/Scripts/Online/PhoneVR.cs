@@ -16,8 +16,17 @@ public class PhoneVR : MonoBehaviour
     const float RecenterDelay = 0.5f; // 頭の向きが安定するまで待つ
 
     /// <summary>この端末はスマホか。PCでも、起動するときに -phonevr を付けると画面の確認ができる。</summary>
-    public static bool IsDevice { get; } =
-        Application.isMobilePlatform || Array.IndexOf(Environment.GetCommandLineArgs(), "-phonevr") >= 0;
+    public static bool IsDevice =>
+        Application.isMobilePlatform || CommandLine
+#if UNITY_EDITOR
+        || UnityEditor.EditorPrefs.GetBool(EditorKey) // エディタでは、メニュー Tools/Online/Phone VR Mode で切り替える
+#endif
+        ;
+
+    static readonly bool CommandLine = Array.IndexOf(Environment.GetCommandLineArgs(), "-phonevr") >= 0;
+#if UNITY_EDITOR
+    public const string EditorKey = "FingerFaceVR.PhoneVRMode";
+#endif
 
     Transform rig;
     TextMesh info, notice;
