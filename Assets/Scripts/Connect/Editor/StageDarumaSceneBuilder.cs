@@ -18,6 +18,9 @@ public static class StageDarumaSceneBuilder
     /// <summary>一番遠い遮蔽物から、この距離(m)以内のものを同じ列として出撃位置にする。</summary>
     const float RowDepth = 3f;
 
+    /// <summary>ダルマのモデルの高さのうち、目がある所(0が足元、1が頭のてっぺん)。</summary>
+    const float EyeRatio = 0.6f;
+
     static ConnectSceneBuilder.Placement placement;
 
     [MenuItem("Tools/Connect/Create TestStage Daruma Scene")]
@@ -49,6 +52,29 @@ public static class StageDarumaSceneBuilder
             center = new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
             placement.eyeHeight = bounds.max.y - bounds.min.y + 0.5f;
             placement.bodyRadius = Mathf.Max(bounds.extents.x, bounds.extents.z);
+
+            // 目はダルマのモデルの顔の高さ。ダルマ本人は自分の体の中から見るので、モデルは裏側が見えず透ける
+            var daruma = avatar.GetComponentsInChildren<Transform>().FirstOrDefault(t => t.name.Contains("daruma"));
+            if (daruma != null)
+            {
+                var darumaBounds = new Bounds(daruma.position, Vector3.zero);
+                bool any = false;
+                foreach (var renderer in daruma.GetComponentsInChildren<Renderer>())
+                {
+                    if (!any) darumaBounds = renderer.bounds;
+                    else darumaBounds.Encapsulate(renderer.bounds);
+                    any = true;
+                }
+                if (any)
+                {
+                    placement.eyeHeight = darumaBounds.min.y + darumaBounds.size.y * EyeRatio - center.y;
+                    placement.bodyRadius = Mathf.Max(placement.bodyRadius, darumaBounds.extents.x, darumaBounds.extents.z);
+                }
+            }
+            else Debug.LogWarning("ダルマのモデル(名前にdarumaを含む)が見つからないので、目は塔の上に置きます");
+
+            // 下に積んである塔は、VR本人の画面には映さない(手の側からは見える)
+            foreach (var renderer in body.GetComponentsInChildren<Renderer>()) renderer.gameObject.layer = PCVRControl.HandOnlyLayer;
             // 塔の当たり判定は、弾をVRの体として受けられないので外し、カプセルに任せる
             foreach (var collider in avatar.GetComponentsInChildren<Collider>()) collider.enabled = false;
         }
