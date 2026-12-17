@@ -25,20 +25,82 @@ public static class OnlineTestSceneBuilder
     }
 
     [MenuItem("Tools/Online/Build Online Test (Windows)")]
-    public static void Build()
-    {
-        var report = BuildPipeline.BuildPlayer(new[] { ScenePath, GameScenes.Daruma, GameScenes.Gunfight }, ExePath, BuildTarget.StandaloneWindows64, BuildOptions.ShowBuiltPlayer);
-        Debug.Log($"{ExePath}: {report.summary.result}");
-    }
+    public static void Build() => BuildWindows(BuildOptions.ShowBuiltPlayer);
 
     /// <summary>だるま役のスマホ(Android)に入れるアプリを作る。終わったら、元のビルド先に戻す。</summary>
     [MenuItem("Tools/Online/Build Phone VR (Android)")]
-    public static void BuildPhone()
+    public static void BuildPhone() => BuildAndroid(BuildOptions.ShowBuiltPlayer);
+
+    /// <summary>
+    /// PC(Windows)とスマホ(Android)を続けて作り、つながっているスマホにはそのまま入れる(adb)。
+    /// コードやシーンを変えた後は、両方を同じ版にそろえるために、これを使う。
+    /// </summary>
+    [MenuItem("Tools/Online/Build Both And Install Phone")]
+    public static void BuildBoth()
+    {
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        bool windows = BuildWindows(BuildOptions.None);
+        bool android = BuildAndroid(BuildOptions.None);
+        Debug.Log($"両方のビルド: Windows {(windows ? "成功" : "失敗")}、Android {(android ? "成功" : "失敗")}");
+        if (android) InstallPhone();
+        if (windows || android) EditorUtility.RevealInFinder("Builds");
+    }
+
+    static bool BuildWindows(BuildOptions options)
+    {
+        var report = BuildPipeline.BuildPlayer(new[] { ScenePath, GameScenes.Daruma, GameScenes.Gunfight }, ExePath, BuildTarget.StandaloneWindows64, options);
+        Debug.Log($"{ExePath}: {report.summary.result}");
+        return report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
+    }
+
+    static bool BuildAndroid(BuildOptions options)
     {
         var target = EditorUserBuildSettings.activeBuildTarget;
-        var report = BuildPipeline.BuildPlayer(new[] { ScenePath, GameScenes.Daruma }, ApkPath, BuildTarget.Android, BuildOptions.ShowBuiltPlayer);
+        var report = BuildPipeline.BuildPlayer(new[] { ScenePath, GameScenes.Daruma }, ApkPath, BuildTarget.Android, options);
         Debug.Log($"{ApkPath}: {report.summary.result}");
         if (EditorUserBuildSettings.activeBuildTarget != target)
             EditorUserBuildSettings.SwitchActiveBuildTarget(BuildPipeline.GetBuildTargetGroup(target), target);
+        return report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
+    }
+
+    /// <summary>つながっているスマホにAPKを入れる。adbが見つからない・スマホがつながっていないときは、案内を出すだけ。</summary>
+    static void InstallPhone()
+    {
+        var adb = FindAdb();
+        if (adb == null)
+        {
+            Debug.LogWarning($"adbが見つかりません。{ApkPath} を手で入れてください");
+            return;
+        }
+        var start = new System.Diagnostics.ProcessStartInfo(adb, $"install -r \"{System.IO.Path.GetFullPath(ApkPath)}\"")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        using var process = System.Diagnostics.Process.Start(start);
+        string output = process.StandardOutput.ReadToEnd() + process.StandardError.ReadToEnd();
+        process.WaitForExit();
+        if (process.ExitCode == 0) Debug.Log($"スマホに入れました: {output.Trim()}");
+        else Debug.LogWarning($"スマホに入れられませんでした(つながっていますか? 台数は1台ですか?): {output.Trim()}\n{ApkPath} を手で入れてください");
+    }
+
+    static string FindAdb()
+    {
+        string exe = Application.platform == RuntimePlatform.WindowsEditor ? "adb.exe" : "adb";
+        var roots = new[]
+        {
+            EditorPrefs.GetString("AndroidSdkRoot"),
+            System.Environment.GetEnvironmentVariable("ANDROID_HOME"),
+            System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile), "Library/Android/sdk"),
+        };
+        foreach (var root in roots)
+        {
+            if (string.IsNullOrEmpty(root)) continue;
+            var path = System.IO.Path.Combine(root, "platform-tools", exe);
+            if (System.IO.File.Exists(path)) return path;
+        }
+        return null;
     }
 }
