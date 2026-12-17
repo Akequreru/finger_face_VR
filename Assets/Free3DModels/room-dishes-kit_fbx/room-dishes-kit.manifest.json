@@ -1,0 +1,435 @@
+{
+  "schema_version": "2.5",
+  "kind": "kit",
+  "asset_id": "room-dishes-kit",
+  "version": "v001",
+  "units": "meters",
+  "axis_forward": "-Z",
+  "axis_up": "Y",
+  "axis_conversion": "baked",
+  "coordinates": "blender_world_z_up",
+  "normal_map": "OpenGL (+Y)",
+  "orm_layout": "R=AO, G=Roughness, B=Metallic",
+  "texture_naming": "Textures/T_<model | library material>[-<set>]_<type>; <type> is the last _ token",
+  "textures": [
+    {
+      "file": "Textures/T_room-dishes-kit_chawan_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_room-dishes-kit_chawan_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_room-dishes-kit_donburi_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_room-dishes-kit_donburi_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_room-dishes-kit_hachi_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_room-dishes-kit_hachi_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_room-dishes-kit_plate-200_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_room-dishes-kit_plate-200_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_room-dishes-kit_plate-260_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_room-dishes-kit_plate-260_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_room-dishes-kit_small-plate_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_room-dishes-kit_small-plate_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_room-dishes-kit_square-plate_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_room-dishes-kit_square-plate_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_room-dishes-kit_wan_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_room-dishes-kit_wan_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    }
+  ],
+  "preview": "Previews/room-dishes-kit.png",
+  "pieces": [
+    {
+      "id": "chawan",
+      "file": "room-dishes-kit_chawan.fbx",
+      "triangles": 480,
+      "children": [],
+      "materials": [
+        {
+          "name": "M_room-dishes-kit_chawan",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_room-dishes-kit_chawan_BaseColor.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_room-dishes-kit_chawan_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/room-dishes-kit_chawan.png"
+    },
+    {
+      "id": "wan",
+      "file": "room-dishes-kit_wan.fbx",
+      "triangles": 480,
+      "children": [],
+      "materials": [
+        {
+          "name": "M_room-dishes-kit_wan",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_room-dishes-kit_wan_BaseColor.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_room-dishes-kit_wan_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/room-dishes-kit_wan.png"
+    },
+    {
+      "id": "donburi",
+      "file": "room-dishes-kit_donburi.fbx",
+      "triangles": 480,
+      "children": [],
+      "materials": [
+        {
+          "name": "M_room-dishes-kit_donburi",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_room-dishes-kit_donburi_BaseColor.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_room-dishes-kit_donburi_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/room-dishes-kit_donburi.png"
+    },
+    {
+      "id": "hachi",
+      "file": "room-dishes-kit_hachi.fbx",
+      "triangles": 480,
+      "children": [],
+      "materials": [
+        {
+          "name": "M_room-dishes-kit_hachi",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_room-dishes-kit_hachi_BaseColor.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_room-dishes-kit_hachi_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/room-dishes-kit_hachi.png"
+    },
+    {
+      "id": "plate-200",
+      "file": "room-dishes-kit_plate-200.fbx",
+      "triangles": 440,
+      "children": [],
+      "materials": [
+        {
+          "name": "M_room-dishes-kit_plate-200",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_room-dishes-kit_plate-200_BaseColor.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_room-dishes-kit_plate-200_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/room-dishes-kit_plate-200.png"
+    },
+    {
+      "id": "plate-260",
+      "file": "room-dishes-kit_plate-260.fbx",
+      "triangles": 440,
+      "children": [],
+      "materials": [
+        {
+          "name": "M_room-dishes-kit_plate-260",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_room-dishes-kit_plate-260_BaseColor.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_room-dishes-kit_plate-260_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/room-dishes-kit_plate-260.png"
+    },
+    {
+      "id": "small-plate",
+      "file": "room-dishes-kit_small-plate.fbx",
+      "triangles": 440,
+      "children": [],
+      "materials": [
+        {
+          "name": "M_room-dishes-kit_small-plate",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_room-dishes-kit_small-plate_BaseColor.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_room-dishes-kit_small-plate_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/room-dishes-kit_small-plate.png"
+    },
+    {
+      "id": "square-plate",
+      "file": "room-dishes-kit_square-plate.fbx",
+      "triangles": 236,
+      "children": [],
+      "materials": [
+        {
+          "name": "M_room-dishes-kit_square-plate",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_room-dishes-kit_square-plate_BaseColor.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_room-dishes-kit_square-plate_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/room-dishes-kit_square-plate.png"
+    }
+  ]
+}

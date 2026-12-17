@@ -1,0 +1,251 @@
+{
+  "schema_version": "2.5",
+  "kind": "kit",
+  "asset_id": "town-shopfront-lucky-statues",
+  "version": "v001",
+  "units": "meters",
+  "axis_forward": "-Z",
+  "axis_up": "Y",
+  "axis_conversion": "baked",
+  "coordinates": "blender_world_z_up",
+  "normal_map": "OpenGL (+Y)",
+  "orm_layout": "R=AO, G=Roughness, B=Metallic",
+  "texture_naming": "Textures/T_<model | library material>[-<set>]_<type>; <type> is the last _ token",
+  "textures": [
+    {
+      "file": "Textures/T_town-shopfront-lucky-statues_maneki-neko-on-stand_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_town-shopfront-lucky-statues_maneki-neko-on-stand_Normal.png",
+      "type": "Normal",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_town-shopfront-lucky-statues_maneki-neko-on-stand_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_town-shopfront-lucky-statues_maneki-neko_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_town-shopfront-lucky-statues_maneki-neko_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_town-shopfront-lucky-statues_tanuki-on-base_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_town-shopfront-lucky-statues_tanuki-on-base_Normal.png",
+      "type": "Normal",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_town-shopfront-lucky-statues_tanuki-on-base_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    },
+    {
+      "file": "Textures/T_town-shopfront-lucky-statues_tanuki_BaseColor.png",
+      "type": "BaseColor",
+      "colorspace": "sRGB"
+    },
+    {
+      "file": "Textures/T_town-shopfront-lucky-statues_tanuki_ORM.png",
+      "type": "ORM",
+      "colorspace": "Non-Color"
+    }
+  ],
+  "preview": "Previews/town-shopfront-lucky-statues.png",
+  "pieces": [
+    {
+      "id": "tanuki-on-base",
+      "file": "town-shopfront-lucky-statues_tanuki-on-base.fbx",
+      "triangles": 7134,
+      "children": [],
+      "materials": [
+        {
+          "name": "M_town-shopfront-lucky-statues_tanuki-on-base",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_town-shopfront-lucky-statues_tanuki-on-base_BaseColor.png"
+            },
+            {
+              "type": "Normal",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_town-shopfront-lucky-statues_tanuki-on-base_Normal.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_town-shopfront-lucky-statues_tanuki-on-base_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/town-shopfront-lucky-statues_tanuki-on-base.png"
+    },
+    {
+      "id": "tanuki",
+      "file": "town-shopfront-lucky-statues_tanuki.fbx",
+      "triangles": 6754,
+      "children": [],
+      "materials": [
+        {
+          "name": "M_town-shopfront-lucky-statues_tanuki",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_town-shopfront-lucky-statues_tanuki_BaseColor.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_town-shopfront-lucky-statues_tanuki_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/town-shopfront-lucky-statues_tanuki.png"
+    },
+    {
+      "id": "maneki-neko-on-stand",
+      "file": "town-shopfront-lucky-statues_maneki-neko-on-stand.fbx",
+      "triangles": 6488,
+      "children": [],
+      "materials": [
+        {
+          "name": "M_town-shopfront-lucky-statues_maneki-neko-on-stand",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_town-shopfront-lucky-statues_maneki-neko-on-stand_BaseColor.png"
+            },
+            {
+              "type": "Normal",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_town-shopfront-lucky-statues_maneki-neko-on-stand_Normal.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_town-shopfront-lucky-statues_maneki-neko-on-stand_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/town-shopfront-lucky-statues_maneki-neko-on-stand.png"
+    },
+    {
+      "id": "maneki-neko",
+      "file": "town-shopfront-lucky-statues_maneki-neko.fbx",
+      "triangles": 6168,
+      "children": [],
+      "materials": [
+        {
+          "name": "M_town-shopfront-lucky-statues_maneki-neko",
+          "route": "prop",
+          "render_class": "opaque",
+          "alpha_mode": "OPAQUE",
+          "double_sided": true,
+          "textures": [
+            {
+              "type": "BaseColor",
+              "uv": 0,
+              "colorspace": "sRGB",
+              "wrap": "clamp",
+              "file": "Textures/T_town-shopfront-lucky-statues_maneki-neko_BaseColor.png"
+            },
+            {
+              "type": "ORM",
+              "uv": 0,
+              "colorspace": "Non-Color",
+              "wrap": "clamp",
+              "file": "Textures/T_town-shopfront-lucky-statues_maneki-neko_ORM.png"
+            }
+          ],
+          "factors": {
+            "alpha": 1.0,
+            "emission_color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "emission_strength": 0.0
+          }
+        }
+      ],
+      "preview": "Previews/town-shopfront-lucky-statues_maneki-neko.png"
+    }
+  ]
+}
