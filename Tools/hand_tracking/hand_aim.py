@@ -523,6 +523,26 @@ def make_players(count, args):
     return players
 
 
+CAMERA_SEARCH = 5  # 指定の番号で開けないとき、0からこの番号の手前まで順に試す
+
+
+def open_camera(index, backend):
+    """指定の番号のカメラを開く。開けなければ、ほかの番号も順に試して、最初に開けたものを使う。"""
+    cap = cv2.VideoCapture(index, backend)
+    if cap.isOpened():
+        return cap
+    cap.release()
+    for other in range(CAMERA_SEARCH):
+        if other == index:
+            continue
+        cap = cv2.VideoCapture(other, backend)
+        if cap.isOpened():
+            print(f"camera {index} を開けなかったので、camera {other} を使います")
+            return cap
+        cap.release()
+    return cv2.VideoCapture(index, backend)  # 開けなかったことを、呼び出し側が調べる
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--camera", type=int, default=config.CAMERA_INDEX)
@@ -549,14 +569,19 @@ def main():
 
     # DirectShowはWindows専用
     backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
-    cap = cv2.VideoCapture(args.camera, backend)
+    cap = open_camera(args.camera, backend)
     if args.hd:  # 720pは非圧縮だとコマ数が出ないカメラが多いので、MJPGにする
         cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
     cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280 if args.hd else config.FRAME_WIDTH)
     cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720 if args.hd else config.FRAME_HEIGHT)
     cap.set(cv2.CAP_PROP_FPS, 30)
     if not cap.isOpened():
-        raise SystemExit(f"camera {args.camera} を開けません")
+        raise SystemExit(
+            f"カメラを開けません(0〜{CAMERA_SEARCH - 1}番を試しました)。次を確かめてください:\n"
+            "  ・ほかのアプリ(Zoom・ブラウザ・前に起動した hand_aim.py)がカメラを使っていないか\n"
+            "  ・Windows: 設定 > プライバシー > カメラ で、デスクトップアプリのアクセスが許可されているか\n"
+            "  ・Mac: システム設定 > プライバシーとセキュリティ > カメラ で、Unity(または起動したターミナル)が許可されているか\n"
+            "  ・使うカメラの番号が違うなら、--camera 番号 で指定する")
     print("camera:", setup_exposure(cap))
 
     players = make_players(args.players, args)
