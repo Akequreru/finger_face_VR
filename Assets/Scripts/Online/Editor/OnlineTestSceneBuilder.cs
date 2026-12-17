@@ -73,12 +73,7 @@ public static class OnlineTestSceneBuilder
     public static void BuildAndLaunchOnPc()
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-        var target = EditorUserBuildSettings.activeBuildTarget;
-        var report = BuildPipeline.BuildPlayer(new[] { ScenePath, GameScenes.Daruma }, PcVrPath, PcVrTarget, BuildOptions.None);
-        Debug.Log($"{PcVrPath}: {report.summary.result}");
-        if (EditorUserBuildSettings.activeBuildTarget != target)
-            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildPipeline.GetBuildTargetGroup(target), target);
-        if (report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded) LaunchOnPc();
+        if (BuildFor(PcVrTarget, PcVrPath, BuildOptions.None, ScenePath, GameScenes.Daruma)) LaunchOnPc();
     }
 
     /// <summary>作ってあるアプリを、ビルドし直さずに起動する。複数起動もできる。</summary>
@@ -98,21 +93,36 @@ public static class OnlineTestSceneBuilder
 #endif
     }
 
-    static bool BuildWindows(BuildOptions options)
-    {
-        var report = BuildPipeline.BuildPlayer(new[] { ScenePath, GameScenes.Daruma, GameScenes.Gunfight }, ExePath, BuildTarget.StandaloneWindows64, options);
-        Debug.Log($"{ExePath}: {report.summary.result}");
-        return report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
-    }
+    static bool BuildWindows(BuildOptions options) =>
+        BuildFor(BuildTarget.StandaloneWindows64, ExePath, options, ScenePath, GameScenes.Daruma, GameScenes.Gunfight);
 
-    static bool BuildAndroid(BuildOptions options)
+    static bool BuildAndroid(BuildOptions options) =>
+        BuildFor(BuildTarget.Android, ApkPath, options, ScenePath, GameScenes.Daruma);
+
+    /// <summary>
+    /// ビルド先をtargetに切り替えてからアプリを作り、元のビルド先に戻す。
+    /// URPは、作るアプリではなく今選ばれているビルド先の画質設定を見て、使わないシェーダーを削る。
+    /// PCのままAndroidを作ると、スマホで使うシェーダーが消えて、空しか映らなくなる。
+    /// </summary>
+    static bool BuildFor(BuildTarget target, string path, BuildOptions options, params string[] scenes)
     {
-        var target = EditorUserBuildSettings.activeBuildTarget;
-        var report = BuildPipeline.BuildPlayer(new[] { ScenePath, GameScenes.Daruma }, ApkPath, BuildTarget.Android, options);
-        Debug.Log($"{ApkPath}: {report.summary.result}");
-        if (EditorUserBuildSettings.activeBuildTarget != target)
-            EditorUserBuildSettings.SwitchActiveBuildTarget(BuildPipeline.GetBuildTargetGroup(target), target);
-        return report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
+        var before = EditorUserBuildSettings.activeBuildTarget;
+        if (before != target && !EditorUserBuildSettings.SwitchActiveBuildTarget(BuildPipeline.GetBuildTargetGroup(target), target))
+        {
+            Debug.LogError($"{path}: ビルド先を{target}に切り替えられません。Unity Hubで、このビルド先のモジュールを入れてください");
+            return false;
+        }
+        try
+        {
+            var report = BuildPipeline.BuildPlayer(scenes, path, target, options);
+            Debug.Log($"{path}: {report.summary.result}");
+            return report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
+        }
+        finally
+        {
+            if (before != target)
+                EditorUserBuildSettings.SwitchActiveBuildTarget(BuildPipeline.GetBuildTargetGroup(before), before);
+        }
     }
 
     /// <summary>つながっているスマホにAPKを入れる。adbが見つからない・スマホがつながっていないときは、案内を出すだけ。</summary>
