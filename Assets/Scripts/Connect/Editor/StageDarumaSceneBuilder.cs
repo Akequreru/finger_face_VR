@@ -63,16 +63,25 @@ public static class StageDarumaSceneBuilder
             covers++;
         }
 
-        // 手の側の出撃位置: SushiWallの遮蔽物すべて
+        // 手の側の出撃位置: 中心から遠い遮蔽物(一番遠いものの65%以上の距離)と、SpawnPointのある遮蔽物
+        var all = Object.FindObjectsByType<Cover>(FindObjectsSortMode.None);
+        float Distance(Cover c) => Vector3.ProjectOnPlane(c.GetComponent<Collider>().bounds.center - center, Vector3.up).magnitude;
+        float farthest = all.Length == 0 ? 0f : all.Max(Distance);
+        var spawnPoint = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).FirstOrDefault(t => t.name == "SpawnPoint");
         int starts = 0;
-        foreach (var cover in Object.FindObjectsByType<Cover>(FindObjectsSortMode.None))
+        var report = new System.Text.StringBuilder();
+        foreach (var cover in all.OrderByDescending(Distance))
         {
-            if (!IsSushiWall(cover.transform) || cover.GetComponent<StartCover>() != null) continue;
-            cover.gameObject.AddComponent<StartCover>();
-            starts++;
+            bool far = Distance(cover) >= farthest * 0.65f
+                || (spawnPoint != null && IsSameWall(cover.transform, spawnPoint));
+            if (cover.TryGetComponent<StartCover>(out var mark) && !far) Object.DestroyImmediate(mark);
+            if (far && cover.GetComponent<StartCover>() == null) cover.gameObject.AddComponent<StartCover>();
+            if (far) starts++;
+            report.AppendLine($"  {(far ? "出撃" : "    ")} {Distance(cover):F1}m {Path(cover.transform)}");
         }
+        Debug.Log($"遮蔽物の一覧(中心からの距離):\n{report}");
         // 手の側の向きと最初の位置は、SpawnPointから中心を見る向き
-        var spawn = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).FirstOrDefault(t => t.name == "SpawnPoint");
+        var spawn = spawnPoint;
         if (spawn != null)
         {
             var toHand = Vector3.ProjectOnPlane(spawn.position - center, Vector3.up);
@@ -97,12 +106,15 @@ public static class StageDarumaSceneBuilder
         return false;
     }
 
-    static bool IsSushiWall(Transform t)
+    /// <summary>coverとpointが同じSushiWallの下にあるか。</summary>
+    static bool IsSameWall(Transform cover, Transform point)
     {
-        for (; t != null; t = t.parent)
-            if (t.name.StartsWith("SushiWall")) return true;
+        for (var wall = cover; wall != null; wall = wall.parent)
+            if (wall.name.StartsWith("SushiWall")) return point.IsChildOf(wall);
         return false;
     }
+
+    static string Path(Transform t) => t.parent == null ? t.name : Path(t.parent) + "/" + t.name;
 
     /// <summary>pointの真下の床の高さ。見つからなければpointの高さ。</summary>
     static float GroundY(Vector3 point)
