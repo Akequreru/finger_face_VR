@@ -10,9 +10,27 @@ using Debug = UnityEngine.Debug;
 /// Pythonの仮想環境(.venv)を作って、必要なパッケージを入れる。.venvはgitに入らないので、
 /// プロジェクトを取ってきた人は、最初に1回やる。数分かかる。
 /// </summary>
+[InitializeOnLoad]
 public static class HandTrackingSetup
 {
-    static bool running;
+    static bool running, asked;
+
+    static HandTrackingSetup() => EditorApplication.playModeStateChanged += OnPlayModeChanged;
+
+    /// <summary>再生を始めるとき、まだセットアップされていなければ、やるか聞く(1回のエディター起動につき1回)。</summary>
+    static void OnPlayModeChanged(PlayModeStateChange change)
+    {
+        if (change != PlayModeStateChange.ExitingEditMode || asked || running) return;
+        var folder = Path.GetFullPath("Tools/hand_tracking");
+        bool windows = Environment.OSVersion.Platform == PlatformID.Win32NT;
+        if (!File.Exists(Path.Combine(folder, "hand_aim.py"))) return;
+        if (File.Exists(Path.Combine(folder, ".venv", windows ? "Scripts/python.exe" : "bin/python"))) return;
+        asked = true;
+        if (EditorUtility.DisplayDialog("手の認識のセットアップ",
+                "手の認識(カメラ)に必要なPythonの環境がまだありません。\n今セットアップしますか?(数分かかります。今回の再生では、手の認識は動きません)",
+                "セットアップする", "あとで"))
+            Setup();
+    }
 
     [MenuItem("Tools/Hand Tracking/Setup")]
     public static void Setup()
