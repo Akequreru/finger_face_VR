@@ -73,18 +73,14 @@ public class DisplayCharacter : MonoBehaviour
     [SerializeField] float sideStep = 3f;
 
     [Header("覗く")]
-    [Tooltip("目の前に、目より高い遮蔽物があるとき、照準を左右に寄せると、その向きへ体が出る最大の距離(m)")]
-    [SerializeField] float leanDistance = 1.2f;
+    [Tooltip("立っていて、目の前に目より高い遮蔽物があるとき、横に顔を出せる最大の距離(m)")]
+    [SerializeField] float leanDistance = 1.5f;
     [SerializeField] float leanSpeed = 4f; // m/秒
-    [Tooltip("照準が画面の中心からこの幅(画面の幅を1とした比率)より外へ寄ると、覗き始める")]
-    [SerializeField] float leanStart = 0.12f;
-    [Tooltip("この幅まで寄せると、最大まで覗く。視点が回る端(panEdge)より内側にする")]
-    [SerializeField] float leanFull = 0.32f;
+    [Tooltip("遮蔽物の端から、さらにこれだけ離れるまで出る(m)")]
+    [SerializeField] float leanMargin = 0.3f;
     [Tooltip("この距離(m)以内の遮蔽物を、目の前にあるとみなす")]
     [SerializeField] float leanReach = 4f;
-    float lean;        // 今、右へ何mずれているか(左は負)
-    float aimX = 0.5f; // 最後に狙った画面の横位置
-    float aimTime = float.NegativeInfinity;
+    float lean; // 今、右へ何mずれているか(左は負)
 
     bool reloadPose; // 銃をリロードの形にしている
     Vector3 gunRest;
@@ -171,7 +167,6 @@ public class DisplayCharacter : MonoBehaviour
     public void AimAt(Vector2 viewportPoint)
     {
         if (!IsAlive) return;
-        (aimX, aimTime) = (viewportPoint.x, Time.time);
         gun.rotation = Quaternion.LookRotation(TargetPoint(viewportPoint) - gun.position);
     }
 
@@ -374,18 +369,13 @@ public class DisplayCharacter : MonoBehaviour
     }
 
     /// <summary>
-    /// 目の前に目より高い遮蔽物があるとき、照準を左右に寄せた側へ体を出して、遮蔽物の横から覗く。
-    /// 動いているときと隠れているときは出さない。位置はずらした分だけ足し引きするので、移動と重ならない。
+    /// 立っていて、目の前に目より高い遮蔽物があるとき、遮蔽物の端が近い側へ顔を出して、視界を確保する。
+    /// しゃがんでいるとき、動いているときは出さない(出ていれば戻る)。
+    /// 位置はずらした分だけ足し引きするので、移動と重ならない。
     /// </summary>
     void UpdateLean()
     {
-        float target = 0f;
-        if (!IsHiding && !IsMoving && !IsStaggered && Time.time - aimTime < 0.3f)
-        {
-            float offset = aimX - 0.5f;
-            float amount = Mathf.Clamp01((Mathf.Abs(offset) - leanStart) / (leanFull - leanStart));
-            if (amount > 0f && EyeBlocked()) target = Mathf.Sign(offset) * amount * leanDistance;
-        }
+        float target = IsHiding || IsMoving || IsStaggered ? 0f : LeanTarget();
         float next = Mathf.MoveTowards(lean, target, leanSpeed * Time.deltaTime);
         float step = next - lean;
         if (Mathf.Approximately(step, 0f)) return;
@@ -402,19 +392,31 @@ public class DisplayCharacter : MonoBehaviour
     }
 
     /// <summary>
-    /// 覗いていない位置から前を見たとき、目の高さより高い遮蔽物が近くにあるか。
-    /// すでに覗いている間も、元の位置で調べるので、覗いたとたんに戻ることはない。
+    /// 覗かない位置から前を見て、目の高さより高い遮蔽物にふさがれていたら、その端を越えるまでの距離。
+    /// 端が近い側へ出る。ふさがれていなければ0。覗いている間も元の位置で調べるので、出たとたんに戻ることはない。
     /// </summary>
-    bool EyeBlocked()
+    float LeanTarget()
     {
         var eye = eyeCamera.transform;
         var origin = eye.position - transform.right * lean;
+        Cover blocker = null;
+        float nearest = float.MaxValue;
         foreach (var hit in Physics.RaycastAll(origin, eye.forward, leanReach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
         {
             if (hit.collider.transform.IsChildOf(transform) || !hit.collider.TryGetComponent<Cover>(out var cover)) continue;
-            if (cover.Bounds.max.y > origin.y) return true;
+            if (cover.Bounds.max.y <= origin.y || hit.distance >= nearest) continue;
+            (blocker, nearest) = (cover, hit.distance);
         }
-        return false;
+        if (blocker == null) return 0f;
+
+        // 遮蔽物を横(自分の右向き)に見た広がり。中心は目から見てどれだけ右か
+        var bounds = blocker.Bounds;
+        var right = transform.right;
+        float half = Mathf.Abs(right.x) * bounds.extents.x + Mathf.Abs(right.z) * bounds.extents.z;
+        float middle = Vector3.Dot(bounds.center - origin, right);
+        float toRight = middle + half + leanMargin; // 右の端を越えるまで
+        float toLeft = half - middle + leanMargin;  // 左の端を越えるまで
+        return toRight < toLeft ? Mathf.Min(toRight, leanDistance) : -Mathf.Min(toLeft, leanDistance);
     }
 
     void FaceCenter()
