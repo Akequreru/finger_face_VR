@@ -352,7 +352,8 @@ public class DisplayCharacter : MonoBehaviour
         int side = heading.Value;
         var direction = side == 0 ? transform.forward : transform.right * side;
         float step = walkSpeed * Time.deltaTime;
-        var cover = CoverAhead(direction, step + bodyRadius);
+        // 避けている間は、余裕を持って抜けるまで続ける(形が不規則な遮蔽物で、避ける・進むを繰り返してガタつかないように)
+        var cover = CoverAhead(direction, step + bodyRadius, dodge.HasValue ? DodgeClearance : 0f);
         if (cover == null) dodge = null;
         else if (!dodge.HasValue) dodge = DodgeDirection(side, cover);
 
@@ -533,10 +534,13 @@ public class DisplayCharacter : MonoBehaviour
 
     static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
-    Cover CoverAhead(Vector3 direction, float distance)
+    /// <summary>避けている間、遮蔽物からさらに離れて抜けるまでの余裕(m)。</summary>
+    const float DodgeClearance = 0.3f;
+
+    Cover CoverAhead(Vector3 direction, float distance, float extra = 0f)
     {
         // 体より少し太い球を、腰の高さで進む先へ飛ばして調べる
-        foreach (var hit in Physics.SphereCastAll(transform.position + Vector3.up * 0.6f, bodyRadius + 0.05f, direction, distance))
+        foreach (var hit in Physics.SphereCastAll(transform.position + Vector3.up * 0.6f, bodyRadius + 0.05f + extra, direction, distance))
             if (hit.collider.TryGetComponent<Cover>(out var cover)) return cover;
         return null;
     }
