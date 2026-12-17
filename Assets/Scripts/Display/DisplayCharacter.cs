@@ -72,6 +72,13 @@ public class DisplayCharacter : MonoBehaviour
     [Tooltip("左右に遮蔽物がないときに、一度の指示で動く距離(m)。ガンファイトのみ")]
     [SerializeField] float sideStep = 3f;
 
+    [Header("段差")]
+    [Tooltip("階段などで、一度に上れる段差の高さ(m)。これより高い所へは、足元の床とはみなさない")]
+    [SerializeField] float stepHeight = 0.7f;
+    [Tooltip("足元の床が下がったとき、この距離(m)までは降りる。それより深い所は床がないとみなす")]
+    [SerializeField] float dropHeight = 1.5f;
+    [SerializeField] float groundSpeed = 8f; // m/秒。足元の床の高さへ合わせる速さ
+
     [Header("覗く")]
     [Tooltip("立っていて、目の前に目より高い遮蔽物があるとき、体を横に傾けられる最大の角度(度)")]
     [SerializeField] float leanAngle = 35f;
@@ -454,6 +461,25 @@ public class DisplayCharacter : MonoBehaviour
         return toRight < toLeft ? Lean(toRight) : -Lean(toLeft);
     }
 
+    /// <summary>
+    /// 足元の床の高さに合わせる。階段などを上り下りできる。
+    /// 遮蔽物の上は床とみなさない。見つからなければ今の高さのまま。
+    /// </summary>
+    void FollowGround()
+    {
+        var from = transform.position + Vector3.up * stepHeight;
+        float groundY = float.NegativeInfinity;
+        foreach (var hit in Physics.RaycastAll(from, Vector3.down, stepHeight + dropHeight, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.collider.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<Cover>() != null) continue;
+            if (hit.point.y > groundY) groundY = hit.point.y;
+        }
+        if (float.IsNegativeInfinity(groundY)) return;
+        var position = transform.position;
+        position.y = Mathf.MoveTowards(position.y, groundY, groundSpeed * Time.deltaTime);
+        transform.position = position;
+    }
+
     void FaceCenter()
     {
         if (!center.HasValue) return;
@@ -551,6 +577,7 @@ public class DisplayCharacter : MonoBehaviour
         if (IsMoving && !IsHiding) CommitShift(); // 隠れる動きは、SetHidingで必要なときだけ
         ContinueWalking();
         FollowPath();
+        FollowGround();
         UpdateLean();
         recoil = Mathf.MoveTowards(recoil, 0f, Time.deltaTime / recoilRecoverSeconds);
         Crouch();
