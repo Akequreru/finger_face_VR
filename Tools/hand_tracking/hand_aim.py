@@ -523,6 +523,44 @@ def make_players(count, args):
     return players
 
 
+MAC_PERMISSION_TIMEOUT = 180  # カメラの許可を押してもらうのを待つ秒数
+
+
+def mac_camera_status():
+    """Macのカメラの許可。0=まだ聞いていない、1=制限、2=拒否、3=許可。調べられなければNone。"""
+    if sys.platform != "darwin":
+        return None
+    try:
+        import objc
+        objc.loadBundle("AVFoundation", {}, bundle_path="/System/Library/Frameworks/AVFoundation.framework",
+                        scan_classes=False)
+        return int(objc.lookUpClass("AVCaptureDevice").authorizationStatusForMediaType_("vide"))
+    except Exception as e:
+        print(f"カメラの許可を調べられません(続けます): {e}")
+        return None
+
+
+def wait_for_mac_permission(index, parent_pid):
+    """
+    Macで許可がまだなら、求めて、答えが出るまで待つ。
+    OpenCVは許可を求めるとすぐ「開けない」と返すので、そこで終わると、答える前に要求した側がいなくなる。
+    """
+    status = mac_camera_status()
+    if status == 0:
+        print("カメラの許可を待っています。画面のダイアログで「許可」を押してください")
+        cv2.VideoCapture(index).release()  # ここで許可のダイアログが出る
+        deadline = time.monotonic() + MAC_PERMISSION_TIMEOUT
+        while (status := mac_camera_status()) == 0:
+            if parent_pid and not process_alive(parent_pid):
+                raise SystemExit("Unityが終了したので終わります")
+            if time.monotonic() > deadline:
+                raise SystemExit("カメラの許可が得られませんでした。もう一度再生して、ダイアログで「許可」を押してください")
+            time.sleep(0.5)
+    if status in (1, 2):
+        raise SystemExit("カメラの使用が許可されていません。システム設定 > プライバシーとセキュリティ > カメラ で、"
+                         "Unity(ターミナルから起動したならターミナル)をオンにしてから、もう一度再生してください")
+
+
 CAMERA_SEARCH = 5  # 指定の番号で開けないとき、0からこの番号の手前まで順に試す
 
 
@@ -569,6 +607,7 @@ def main():
 
     # DirectShowはWindows専用
     backend = cv2.CAP_DSHOW if sys.platform == "win32" else cv2.CAP_ANY
+    wait_for_mac_permission(args.camera, args.parent_pid)
     cap = open_camera(args.camera, backend)
     if args.hd:  # 720pは非圧縮だとコマ数が出ないカメラが多いので、MJPGにする
         cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))

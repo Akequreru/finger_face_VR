@@ -59,14 +59,33 @@ public static class HandTrackingLauncher
                 info.UseShellExecute = false;
                 info.CreateNoWindow = true;
             }
-            process = Process.Start(info);
-            Debug.Log($"手の認識を起動しました(出力は {Path.Combine(folder, "auto_run.log")})");
+            var log = Path.Combine(folder, "auto_run.log");
+            process = new Process { StartInfo = info, EnableRaisingEvents = true };
+            process.Exited += (sender, _) => ReportExit((Process)sender, log);
+            process.Start();
+            Debug.Log($"手の認識を起動しました(出力は {log})。初回は、カメラの許可を聞かれたら「許可」を押してください");
         }
         catch (Exception e)
         {
             Debug.LogWarning($"手の認識を起動できません: {e.Message}");
         }
 #endif
+    }
+
+    /// <summary>カメラを開けないなどで終わったとき、理由をConsoleに出す。別のスレッドから呼ばれる。</summary>
+    static void ReportExit(Process ended, string log)
+    {
+        try
+        {
+            if (ended.ExitCode == 0) return;
+            var text = File.Exists(log) ? File.ReadAllText(log).Trim() : "";
+            if (text.Length > 1500) text = "..." + text.Substring(text.Length - 1500);
+            Debug.LogError($"手の認識が止まりました(終了コード {ended.ExitCode})。直してから、もう一度再生してください\n{text}");
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"手の認識が止まりました。理由は {log} を見てください: {e.Message}");
+        }
     }
 
     static bool IsPortInUse(int port)
