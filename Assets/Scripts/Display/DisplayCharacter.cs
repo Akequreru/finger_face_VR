@@ -72,6 +72,20 @@ public class DisplayCharacter : MonoBehaviour
     [Tooltip("左右に遮蔽物がないときに、一度の指示で動く距離(m)。ガンファイトのみ")]
     [SerializeField] float sideStep = 3f;
 
+    [Header("覗く")]
+    [Tooltip("目の前に、目より高い遮蔽物があるとき、照準を左右に寄せると、その向きへ体が出る最大の距離(m)")]
+    [SerializeField] float leanDistance = 1.2f;
+    [SerializeField] float leanSpeed = 4f; // m/秒
+    [Tooltip("照準が画面の中心からこの幅(画面の幅を1とした比率)より外へ寄ると、覗き始める")]
+    [SerializeField] float leanStart = 0.12f;
+    [Tooltip("この幅まで寄せると、最大まで覗く。視点が回る端(panEdge)より内側にする")]
+    [SerializeField] float leanFull = 0.32f;
+    [Tooltip("この距離(m)以内の遮蔽物を、目の前にあるとみなす")]
+    [SerializeField] float leanReach = 4f;
+    float lean;        // 今、右へ何mずれているか(左は負)
+    float aimX = 0.5f; // 最後に狙った画面の横位置
+    float aimTime = float.NegativeInfinity;
+
     bool reloadPose; // 銃をリロードの形にしている
     Vector3 gunRest;
     AudioSource fireSound;
@@ -138,6 +152,7 @@ public class DisplayCharacter : MonoBehaviour
         IsHiding = false;
         staggerUntil = 0f;
         pan = 0f;
+        lean = 0f; // 位置は呼び出し側が決め直す
         crouch = 0f;
         recoil = 0f;
         Crouch();
@@ -156,6 +171,7 @@ public class DisplayCharacter : MonoBehaviour
     public void AimAt(Vector2 viewportPoint)
     {
         if (!IsAlive) return;
+        (aimX, aimTime) = (viewportPoint.x, Time.time);
         gun.rotation = Quaternion.LookRotation(TargetPoint(viewportPoint) - gun.position);
     }
 
@@ -357,6 +373,50 @@ public class DisplayCharacter : MonoBehaviour
         else transform.position = next;
     }
 
+    /// <summary>
+    /// 目の前に目より高い遮蔽物があるとき、照準を左右に寄せた側へ体を出して、遮蔽物の横から覗く。
+    /// 動いているときと隠れているときは出さない。位置はずらした分だけ足し引きするので、移動と重ならない。
+    /// </summary>
+    void UpdateLean()
+    {
+        float target = 0f;
+        if (!IsHiding && !IsMoving && !IsStaggered && Time.time - aimTime < 0.3f)
+        {
+            float offset = aimX - 0.5f;
+            float amount = Mathf.Clamp01((Mathf.Abs(offset) - leanStart) / (leanFull - leanStart));
+            if (amount > 0f && EyeBlocked()) target = Mathf.Sign(offset) * amount * leanDistance;
+        }
+        float next = Mathf.MoveTowards(lean, target, leanSpeed * Time.deltaTime);
+        float step = next - lean;
+        if (Mathf.Approximately(step, 0f)) return;
+        if (Mathf.Abs(next) > Mathf.Abs(lean)) // 出ていく向きだけ、横が空いているか調べる
+        {
+            var direction = transform.right * Mathf.Sign(step);
+            var ahead = transform.position + direction * (Mathf.Abs(step) + bodyRadius);
+            if (CoverAhead(direction, Mathf.Abs(step) + bodyRadius) != null
+                || !Physics.Raycast(ahead + Vector3.up, Vector3.down, 2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                return;
+        }
+        transform.position += transform.right * step;
+        lean = next;
+    }
+
+    /// <summary>
+    /// 覗いていない位置から前を見たとき、目の高さより高い遮蔽物が近くにあるか。
+    /// すでに覗いている間も、元の位置で調べるので、覗いたとたんに戻ることはない。
+    /// </summary>
+    bool EyeBlocked()
+    {
+        var eye = eyeCamera.transform;
+        var origin = eye.position - transform.right * lean;
+        foreach (var hit in Physics.RaycastAll(origin, eye.forward, leanReach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.collider.transform.IsChildOf(transform) || !hit.collider.TryGetComponent<Cover>(out var cover)) continue;
+            if (cover.Bounds.max.y > origin.y) return true;
+        }
+        return false;
+    }
+
     void FaceCenter()
     {
         if (!center.HasValue) return;
@@ -453,6 +513,7 @@ public class DisplayCharacter : MonoBehaviour
         if (!IsAlive) return;
         ContinueWalking();
         FollowPath();
+        UpdateLean();
         recoil = Mathf.MoveTowards(recoil, 0f, Time.deltaTime / recoilRecoverSeconds);
         Crouch();
         var turn = Quaternion.Euler(0f, pan, 0f);
