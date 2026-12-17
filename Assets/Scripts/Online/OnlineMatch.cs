@@ -184,8 +184,25 @@ public class OnlineMatch : MonoBehaviour
     {
         var center = FindAnyObjectByType<FieldCenter>().transform.position;
         camera.cullingMask = ~(1 << PCVRControl.VROnlyLayer);
-        camera.transform.position = center + new Vector3(0f, 30f, -58f);
-        camera.transform.LookAt(center + new Vector3(0f, 0f, -28f)); // だるまから出撃位置まで、ちょうど入る
+
+        // 手の側のいる向きと、中心から一番遠い遮蔽物までの距離から、だるまから出撃位置までがちょうど入る位置を決める。
+        // 出撃位置の印(StartCover)があれば、その方向。なければ-Z(扇形のフィールド)
+        var toHand = Vector3.back;
+        var starts = FindObjectsByType<StartCover>(FindObjectsInactive.Include);
+        if (starts.Length > 0)
+        {
+            var mean = Vector3.zero;
+            foreach (var start in starts) mean += start.transform.position;
+            var flat = Vector3.ProjectOnPlane(mean / starts.Length - center, Vector3.up);
+            if (flat.sqrMagnitude > 1f) toHand = flat.normalized;
+        }
+        float reach = 1f;
+        foreach (var cover in FindObjectsByType<Cover>(FindObjectsInactive.Include))
+            reach = Mathf.Max(reach, Vector3.ProjectOnPlane(cover.transform.position - center, Vector3.up).magnitude);
+        reach = Mathf.Max(reach, 10f);
+        // 扇形(奥行き45m)で、これまでの 高さ30m・後ろ58m・見る先28m と同じ比率になる
+        camera.transform.position = center + toHand * (reach * 1.29f) + Vector3.up * (reach * 0.67f);
+        camera.transform.LookAt(center + toHand * (reach * 0.62f));
     }
 
     void OnDestroy()
