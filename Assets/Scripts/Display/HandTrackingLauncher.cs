@@ -34,7 +34,7 @@ public static class HandTrackingLauncher
             Environment.OSVersion.Platform == PlatformID.Win32NT ? "Scripts/python.exe" : "bin/python");
         if (!File.Exists(python))
         {
-            Debug.LogWarning($"手の認識を自動で起動できません: {python} がありません。Tools/hand_tracking/README.md のセットアップをしてください");
+            Debug.LogWarning($"手の認識を自動で起動できません: {python} がありません。メニュー Tools/Hand Tracking/Setup を実行してください(初回のみ。README にも手順があります)");
             return;
         }
 

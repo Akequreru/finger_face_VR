@@ -2,6 +2,8 @@
 
 ## セットアップ(初回のみ、Python 3.11)
 
+Unityのメニュー `Tools > Hand Tracking > Setup` を実行すると、下と同じことを自動でやる(Windows・Mac共通。数分かかる)。手でやる場合:
+
 ```powershell
 cd Tools\hand_tracking
 py -3.11 -m venv .venv
