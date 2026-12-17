@@ -8,6 +8,8 @@ public static class GameScenes
     public const string Daruma = "Assets/Scenes/Test/ConnectTest.unity";
     public const string Gunfight = "Assets/Scenes/Test/GunfightTest.unity";
     public const string TestStage = "Assets/Scenes/Stages/TestStage.unity";
+    /// <summary>TestStageでダルマを遊ぶシーン。Tools/Connect/Create TestStage Daruma Sceneで作る。</summary>
+    public const string StageDaruma = "Assets/Scenes/Stages/TestStageDaruma.unity";
     public const string OnlineTest = "Assets/Scenes/Test/OnlineTest.unity";
 
     public static void Load(string path)

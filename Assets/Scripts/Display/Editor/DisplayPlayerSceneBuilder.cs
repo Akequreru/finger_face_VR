@@ -27,7 +27,9 @@ public static class DisplayPlayerSceneBuilder
 
     /// <summary>指定の場所にテストシーンを作る。保存の確認でやめたらfalse。</summary>
     /// <summary>buildを渡すと、人数の選択とステージの代わりに、2人分のキャラを受け取って作る。</summary>
-    public static bool CreateScene(string scenePath, System.Action<GameObject, GameObject> build = null)
+    /// <summary>baseSceneを渡すと、新しい空のシーンの代わりにそのシーンの複製を土台にし、ステージはbuildStageで足す。</summary>
+    public static bool CreateScene(string scenePath, System.Action<GameObject, GameObject> build = null,
+        string baseScene = null, System.Action buildStage = null)
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
 
@@ -36,8 +38,23 @@ public static class DisplayPlayerSceneBuilder
         System.IO.Directory.CreateDirectory("Assets/Scenes/Test");
         AssetDatabase.Refresh();
 
-        var scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
-        Object.DestroyImmediate(Camera.main.gameObject); // キャラの目のカメラを使う
+        UnityEngine.SceneManagement.Scene scene;
+        if (baseScene == null)
+        {
+            scene = EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single);
+            Object.DestroyImmediate(Camera.main.gameObject); // キャラの目のカメラを使う
+        }
+        else
+        {
+            AssetDatabase.DeleteAsset(scenePath);
+            AssetDatabase.CopyAsset(baseScene, scenePath);
+            scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            // 土台のカメラと耳は、キャラのものと重ならないように外す
+            foreach (var camera in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                camera.enabled = false;
+            foreach (var listener in Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                listener.enabled = false;
+        }
 
         var player = BuildPlayer();
         PrefabUtility.SaveAsPrefabAssetAndConnect(player, PrefabPath, InteractionMode.AutomatedAction);
@@ -46,7 +63,8 @@ public static class DisplayPlayerSceneBuilder
         if (build == null)
         {
             BuildPlayerCountMenu(player, second);
-            BuildStage();
+            if (buildStage != null) buildStage();
+            else BuildStage();
         }
         else build(player, second);
         // 音を聞く役は全体で1つなので、Prefabではなくシーン側で付ける
@@ -284,7 +302,7 @@ public static class DisplayPlayerSceneBuilder
     }
 
     /// <summary>扇の中心の手前にゴールの円を置き、勝敗を決める役も置く。</summary>
-    static void BuildGoal()
+    public static void BuildGoal()
     {
         var goal = new GameObject("Goal").AddComponent<Goal>();
         goal.transform.position = Object.FindAnyObjectByType<FieldCenter>().transform.position;

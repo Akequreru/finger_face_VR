@@ -14,9 +14,12 @@ public static class ConnectSceneBuilder
     const float BodyRadius = 3.5f;
 
     [MenuItem("Tools/Connect/Create Connect Test Scene")]
-    public static void Create()
+    public static void Create() => Create(ScenePath);
+
+    /// <summary>baseSceneがあれば、そのステージの上にダルマを組む(中心はステージのVRObjects)。</summary>
+    public static void Create(string scenePath, string baseScene = null, System.Action buildStage = null)
     {
-        if (!DisplayPlayerSceneBuilder.CreateScene(ScenePath)) return;
+        if (!DisplayPlayerSceneBuilder.CreateScene(scenePath, null, baseScene, buildStage)) return;
 
         // 的はVRの視線を遮るので外す
         foreach (var target in Object.FindObjectsByType<ShotTarget>()) Object.DestroyImmediate(target.gameObject);
@@ -27,7 +30,7 @@ public static class ConnectSceneBuilder
         BuildFigure(center, head);
 
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
-        Debug.Log($"Created {ScenePath}");
+        Debug.Log($"Created {scenePath}");
     }
 
     static void Link(GameObject player)
