@@ -74,7 +74,7 @@ public class DisplayCharacter : MonoBehaviour
 
     [Header("段差")]
     [Tooltip("階段などで、一度に上れる段差の高さ(m)。これより高い所へは、足元の床とはみなさない")]
-    [SerializeField] float stepHeight = 0.7f;
+    [SerializeField] float stepHeight = 1.0f;
     [Tooltip("足元の床が下がったとき、この距離(m)までは降りる。それより深い所は床がないとみなす")]
     [SerializeField] float dropHeight = 1.5f;
     [SerializeField] float groundSpeed = 8f; // m/秒。足元の床の高さへ合わせる速さ
@@ -306,8 +306,7 @@ public class DisplayCharacter : MonoBehaviour
         for (float distance = sideStep; distance > 0.3f; distance -= 0.25f)
         {
             var goal = transform.position + direction * distance;
-            if (!Physics.Raycast(goal + direction * bodyRadius + Vector3.up, Vector3.down, 2f,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue; // 床の外
+            if (!HasFloor(goal + direction * bodyRadius)) continue; // 床の外
             path.Clear();
             path.Enqueue(goal);
             return;
@@ -371,8 +370,7 @@ public class DisplayCharacter : MonoBehaviour
         }
         var next = transform.position + move * step;
         bool reachedCenter = side == 0 && center.HasValue && Flat(center.Value - next).magnitude < 1.5f;
-        if (reachedCenter || !Physics.Raycast(next + move * bodyRadius + Vector3.up, Vector3.down, 2f,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        if (reachedCenter || !HasFloor(next + move * bodyRadius))
         {
             heading = null;
             return;
@@ -395,7 +393,7 @@ public class DisplayCharacter : MonoBehaviour
     {
         if (Mathf.Approximately(shift, 0f)) return;
         var moved = transform.position + transform.right * shift;
-        if (!Physics.Raycast(moved + Vector3.up, Vector3.down, 2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return; // 床の外
+        if (!HasFloor(moved)) return; // 床の外
         transform.position = moved;
         shift = 0f; // 見た目の位置は変わらない(位置に移した分、ずれを0にする)
         pose.Apply(Height, lean, 0f);
@@ -480,6 +478,11 @@ public class DisplayCharacter : MonoBehaviour
         position.y = Mathf.MoveTowards(position.y, groundY, groundSpeed * Time.deltaTime);
         transform.position = position;
     }
+
+    /// <summary>そこに足を置ける床があるか。上り段差の上と、下り段差の下まで調べる(階段で、床がないと間違えて止まらないように)。</summary>
+    bool HasFloor(Vector3 point) =>
+        Physics.Raycast(point + Vector3.up * (stepHeight + 0.3f), Vector3.down, stepHeight + 0.3f + dropHeight,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
     void FaceCenter()
     {
