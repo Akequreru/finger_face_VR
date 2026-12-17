@@ -48,9 +48,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AlternateObjectVisibility
   objectA: {fileID: 5084396775959367732}
   objectB: {fileID: 192765539321079151}
-  startWithObjectAActive: 1
-  intervalMode: 1
-  fixedInterval: 2
+  startWithObjectAActive: 0
+  intervalMode: 0
+  invisibleTime: 10
+  visibleTime: 5
   minRandomInterval: 1
   maxRandomInterval: 4
 --- !u!1001 &1039697016191866942

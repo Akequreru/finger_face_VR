@@ -49,8 +49,9 @@ MonoBehaviour:
   objectA: {fileID: 428465437006265081}
   objectB: {fileID: 6594410415131209732}
   startWithObjectAActive: 1
-  intervalMode: 1
-  fixedInterval: 2
+  intervalMode: 0
+  invisibleTime: 10
+  visibleTime: 5
   minRandomInterval: 1
   maxRandomInterval: 4
 --- !u!1001 &662977863221725096

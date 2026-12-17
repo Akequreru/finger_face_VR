@@ -20,8 +20,10 @@ public class AlternateObjectVisibility : MonoBehaviour
     [Header("Timing Settings")]
     [SerializeField] private IntervalMode intervalMode = IntervalMode.Fixed;
 
-    [Tooltip("IntervalModeがFixedのときに使う切り替え間隔（秒）")]
-    [SerializeField, Min(0.05f)] private float fixedInterval = 2.0f;
+    [Tooltip("IntervalModeがFixedのときに使うObjectAが消えている時間（秒）")]
+    [SerializeField, Min(0.05f)] private float invisibleTime = 2.0f;
+    [Tooltip("IntervalModeがFixedのときに使うObjectAが表示されている時間（秒）")]
+    [SerializeField, Min(0.05f)] private float visibleTime = 2.0f;
 
     [Tooltip("IntervalModeがRandomのときの最小間隔（秒）")]
     [SerializeField, Min(0.05f)] private float minRandomInterval = 1.0f;
@@ -30,6 +32,7 @@ public class AlternateObjectVisibility : MonoBehaviour
     [SerializeField, Min(0.05f)] private float maxRandomInterval = 4.0f;
 
     private Coroutine _toggleCoroutine;
+    private bool isAActive;
 
     private void OnEnable()
     {
@@ -39,7 +42,8 @@ public class AlternateObjectVisibility : MonoBehaviour
             return;
         }
 
-        ApplyState(startWithObjectAActive);
+        isAActive = startWithObjectAActive;
+        ApplyState(isAActive);
         _toggleCoroutine = StartCoroutine(ToggleLoop());
     }
 
@@ -54,7 +58,7 @@ public class AlternateObjectVisibility : MonoBehaviour
 
     private IEnumerator ToggleLoop()
     {
-        bool isAActive = startWithObjectAActive;
+        isAActive = startWithObjectAActive;
 
         while (true)
         {
@@ -70,7 +74,7 @@ public class AlternateObjectVisibility : MonoBehaviour
     {
         if (intervalMode == IntervalMode.Fixed)
         {
-            return fixedInterval;
+            return isAActive ? visibleTime : invisibleTime;
         }
 
         float minVal = Mathf.Min(minRandomInterval, maxRandomInterval);
