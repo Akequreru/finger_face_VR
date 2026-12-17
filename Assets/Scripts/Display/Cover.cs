@@ -108,11 +108,21 @@ public class Cover : MonoBehaviour
 
     public Bounds Bounds => GetComponent<Collider>().bounds;
 
-    /// <summary>上から見た四角形(中心・向き・大きさ)。箱でなければ、ワールドの軸に沿った範囲。</summary>
-    public (Vector3 center, Quaternion rotation, Vector3 size) Footprint =>
-        TryGetComponent<BoxCollider>(out var box)
-            ? (transform.TransformPoint(box.center), transform.rotation, Vector3.Scale(box.size, transform.lossyScale))
-            : (Bounds.center, Quaternion.identity, Bounds.size);
+    /// <summary>
+    /// 上から見た四角形(中心・向き・大きさ)。
+    /// 箱で、縦にまっすぐ立っている(横向きに回しただけ)なら、その向きの四角形。
+    /// それ以外(傾いている・箱でない)は、ワールドの軸に沿った範囲。向きや大きさを取り違えて、避け損ねないように。
+    /// </summary>
+    public (Vector3 center, Quaternion rotation, Vector3 size) Footprint
+    {
+        get
+        {
+            if (TryGetComponent<BoxCollider>(out var box) && Vector3.Dot(transform.up, Vector3.up) > 0.999f)
+                return (transform.TransformPoint(box.center), Quaternion.Euler(0f, transform.eulerAngles.y, 0f),
+                    Vector3.Scale(box.size, transform.lossyScale));
+            return (Bounds.center, Quaternion.identity, Bounds.size);
+        }
+    }
 
     /// <summary>forwardの向きに進んできたときに隠れる場所(手前側)。standoffは面からの距離。</summary>
     public Vector3 HidePoint(Vector3 forward, float standoff)
