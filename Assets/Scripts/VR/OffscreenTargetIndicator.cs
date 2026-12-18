@@ -4,6 +4,7 @@ using UnityEngine;
 /// <summary>
 /// 視界の外にいる相手の方向を、視界の端の矢印で知らせる。
 /// 視界の中央から一番近い（向きを変える量が少ない）相手を1人だけ示す。
+/// だるまさんがころんだでは、バレた人だけを示す（隠れきっていても示す）。
 /// </summary>
 public class OffscreenTargetIndicator : MonoBehaviour
 {
@@ -13,7 +14,7 @@ public class OffscreenTargetIndicator : MonoBehaviour
     [Range(5f, 60f)]
     public float visibleAngle = 30f;
 
-    [Tooltip("壁に隠れている相手も矢印で示すか（ゲームバランスに合わせて調整）")]
+    [Tooltip("壁に隠れている相手も矢印で示すか（ゲームバランスに合わせて調整）。だるまさんがころんだでは使わない（バレた人は壁越しでも示す）")]
     public bool includeHiddenTargets = true;
 
     [Header("配置（頭のローカル座標）")]
@@ -39,11 +40,11 @@ public class OffscreenTargetIndicator : MonoBehaviour
         if (_hud == null && !CreateHud()) return;
 
         Transform head = aimer.Head;
-        VRTarget target = FindClosestOffscreenTarget(head, out Vector3 localDir);
-
-        // だるまさんがころんだ：背中を向けている間は相手の位置を教えない
+        // だるまさんがころんだ：バレた人だけを示す。背中を向けている間はバレた人もいない
         var turn = DarumaTurnController.Current;
-        if (turn != null && !turn.IsFacingField) target = null;
+        VRTarget target = turn != null
+            ? FindClosestOffscreenTarget(head, turn.Revealed, true, out Vector3 localDir)
+            : FindClosestOffscreenTarget(head, VRTarget.Active, false, out localDir);
 
         if (target == null)
         {
@@ -65,16 +66,16 @@ public class OffscreenTargetIndicator : MonoBehaviour
         BuildArrow();
     }
 
-    VRTarget FindClosestOffscreenTarget(Transform head, out Vector3 localDir)
+    VRTarget FindClosestOffscreenTarget(Transform head, IReadOnlyList<VRTarget> targets, bool revealedOnly, out Vector3 localDir)
     {
         localDir = Vector3.forward;
         VRTarget best = null;
         float bestAngle = float.MaxValue;
 
-        var targets = VRTarget.Active;
         for (int i = 0; i < targets.Count; i++)
         {
             var t = targets[i];
+            if (revealedOnly && (t == null || !t.IsRevealed)) continue;
             Vector3 to = t.AimPosition - head.position;
             float dist = to.magnitude;
             if (dist < 0.001f) continue;
@@ -82,7 +83,7 @@ public class OffscreenTargetIndicator : MonoBehaviour
             float angle = Vector3.Angle(head.forward, to);
             if (angle <= visibleAngle) return null; // 誰かが見えているなら矢印は不要
             if (angle >= bestAngle) continue;
-            if (!includeHiddenTargets && !aimer.HasLineOfSight(head.position, to / dist, dist, t)) continue;
+            if (!revealedOnly && !includeHiddenTargets && !aimer.HasLineOfSight(head.position, to / dist, dist, t)) continue;
 
             best = t;
             bestAngle = angle;

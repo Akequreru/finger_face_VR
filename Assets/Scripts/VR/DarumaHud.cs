@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>
 /// だるまさんがころんだ用のHUD。
 /// ・視界の下：残りの弾（■）と、背中を向けている間は次の1発までのバー
-/// ・見張りの範囲の円：猶予中は黄色（残り時間で減っていく）、見張り中は赤。誰かを見つけると一瞬光る
+/// ・見張りの円：猶予中は黄色（残り時間で減っていく）、見張り中は赤。誰かがバレると一瞬光る
 /// </summary>
 public class DarumaHud : MonoBehaviour
 {
@@ -48,7 +48,7 @@ public class DarumaHud : MonoBehaviour
 
         bool turnActive = turn != null && turn.isActiveAndEnabled;
 
-        // 見張りの範囲の円
+        // 見張りの円
         if (turnActive && turn.IsFacingField)
         {
             float r = Mathf.Tan(turn.spotAngle * Mathf.Deg2Rad) * distance;
@@ -58,7 +58,7 @@ public class DarumaHud : MonoBehaviour
             }
             else
             {
-                bool flash = Time.time - turn.LastSpotTime < spotFlashTime;
+                bool flash = Time.time - turn.LastRevealTime < spotFlashTime;
                 VRHudUtil.AddArc(_v, _c, _t, r, flash ? lineThickness * 3f : lineThickness, 1f, 96,
                     flash ? spotFlashColor : watchColor);
             }

@@ -13,9 +13,10 @@ public struct HandState
     public Quaternion Gun;
     /// <summary>背の高さ。立っているときを1とした比率。</summary>
     public float Height;
-    public bool Alive, Moving, Concealed;
+    /// <summary>Hidingは、グー（隠れる動作）を出しているか。Concealedは、遮蔽物の裏で隠れきっているか。</summary>
+    public bool Alive, Moving, Concealed, Hiding;
 
-    [Flags] enum Flag : byte { Alive = 1, Moving = 2, Concealed = 4 }
+    [Flags] enum Flag : byte { Alive = 1, Moving = 2, Concealed = 4, Hiding = 8 }
 
     public void Write(BinaryWriter w)
     {
@@ -25,7 +26,8 @@ public struct HandState
         w.Write(Yaw);
         StateIO.Write(w, Gun);
         w.Write(Height);
-        w.Write((byte)((Alive ? Flag.Alive : 0) | (Moving ? Flag.Moving : 0) | (Concealed ? Flag.Concealed : 0)));
+        w.Write((byte)((Alive ? Flag.Alive : 0) | (Moving ? Flag.Moving : 0) | (Concealed ? Flag.Concealed : 0)
+            | (Hiding ? Flag.Hiding : 0)));
     }
 
     public static HandState Read(BinaryReader r)
@@ -43,6 +45,7 @@ public struct HandState
         state.Alive = (flags & Flag.Alive) != 0;
         state.Moving = (flags & Flag.Moving) != 0;
         state.Concealed = (flags & Flag.Concealed) != 0;
+        state.Hiding = (flags & Flag.Hiding) != 0;
         return state;
     }
 }
@@ -55,6 +58,10 @@ public struct VRState
     public Quaternion Head;
     public DarumaTurnController.TurnState Turn;
     public byte Ammo;
+    /// <summary>バレている手側の人。プレイヤーIDの番号のビットが立つ。決めるのはVRの端末。</summary>
+    public byte Revealed;
+
+    public bool IsRevealed(byte id) => (Revealed & (1 << id)) != 0;
 
     public void Write(BinaryWriter w)
     {
@@ -62,6 +69,7 @@ public struct VRState
         StateIO.Write(w, Head);
         w.Write((byte)Turn);
         w.Write(Ammo);
+        w.Write(Revealed);
     }
 
     public static VRState Read(BinaryReader r) => new VRState
@@ -70,6 +78,7 @@ public struct VRState
         Head = StateIO.ReadQuaternion(r),
         Turn = (DarumaTurnController.TurnState)r.ReadByte(),
         Ammo = r.ReadByte(),
+        Revealed = r.ReadByte(),
     };
 }
 

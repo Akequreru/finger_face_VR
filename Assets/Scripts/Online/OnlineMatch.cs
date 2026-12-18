@@ -51,14 +51,18 @@ public class OnlineMatch : MonoBehaviour
             byte id = player.Id;
             if (id == Messages.VRPlayerId || room.Ids.Contains(id)) continue;
             var remote = RemoteHand.Create(id, players[0], HandColors[id]);
-            if (IsVR) remote.MakeTarget(HandColors[id], () => Report(new GameEvent(GameEventType.VRShot, id)),
-                () => Report(new GameEvent(GameEventType.VRSpotted, id)));
+            if (IsVR) remote.MakeTarget(HandColors[id], () => Report(new GameEvent(GameEventType.VRShot, id)));
             remotes.Add(id, remote);
         }
         if (room is OnlineHost) BeginJudge(players[0]);
 
         if (IsVR)
         {
+            attack.Fired += (origin, direction) => Report(new GameEvent(GameEventType.VRFired, Messages.VRPlayerId)
+            {
+                Position = origin,
+                Direction = direction,
+            });
             menuCamera.SetActive(false);
             if (PhoneVR.IsDevice) PhoneVR.Begin(vr.gameObject, PhoneTexts);
             else vr.GetComponent<PCVRControl>().UseWholeScreen();
@@ -138,6 +142,9 @@ public class OnlineMatch : MonoBehaviour
                 break;
             case GameEventType.Shot when mine == null && remotes.TryGetValue(e.Id, out var remote):
                 remote.Shoot(e.Position, e.Direction, hands.Select(h => h.character).ToArray());
+                break;
+            case GameEventType.VRFired when !IsVR:
+                attack.ShowBullet(e.Position, e.Direction);
                 break;
             case GameEventType.Killed when mine != null:
                 mine.GetComponent<DisplayLives>().SetLives(e.Value);
@@ -223,6 +230,9 @@ public class OnlineMatch : MonoBehaviour
         if (IsVR || vrStates.IsEmpty) return;
         var (from, to, rate) = vrStates.Sample(Time.realtimeSinceStartupAsDouble);
         vr.transform.rotation = Quaternion.Slerp(from.Head, to.Head, rate);
+        // バレたかは遅らせずに出す
+        foreach (var (id, character) in hands)
+            character.GetComponent<VRTarget>().SetRevealed(character.IsAlive && vrStates.Latest.IsRevealed(id));
     }
 
     /// <summary>その人とホストの間の往復の時間(ミリ秒)。</summary>
@@ -251,7 +261,10 @@ public class OnlineMatch : MonoBehaviour
         nextSend = now + (IsVR ? VRInterval : HandInterval);
         if (IsVR)
         {
-            room.SendVR(new VRState { Time = now, Head = vr.transform.rotation, Turn = vr.State, Ammo = (byte)attack.Ammo });
+            byte revealed = 0;
+            foreach (var (id, remote) in remotes)
+                if (remote.IsRevealed) revealed |= (byte)(1 << id);
+            room.SendVR(new VRState { Time = now, Head = vr.transform.rotation, Turn = vr.State, Ammo = (byte)attack.Ammo, Revealed = revealed });
             return;
         }
         foreach (var (id, character) in hands)
@@ -267,6 +280,7 @@ public class OnlineMatch : MonoBehaviour
                 Alive = character.IsAlive,
                 Moving = character.IsMoving,
                 Concealed = character.IsConcealed,
+                Hiding = character.IsHiding,
             };
             room.SendHand(state);
             judge?.Observe(state, now);
@@ -294,13 +308,16 @@ public class OnlineMatch : MonoBehaviour
         if (IsVR) return delay;
         if (room.Players.All(p => p.Id != Messages.VRPlayerId)) return "だるまの接続が切れました";
         if (vrStates.IsEmpty) return $"だるまを待っています　　{delay}";
+        var vrState = vrStates.Latest;
         // 止まるのが間に合うように、振り向きの文字は遅らせずに出す
-        string turn = vrStates.Latest.Turn switch
+        string turn = vrState.Turn switch
         {
             DarumaTurnController.TurnState.Back => "背中を向けている",
             DarumaTurnController.TurnState.Grace => "振り向いた！",
             _ => "見張り中",
         };
-        return $"だるま: {turn}　　{delay}";
+        int ammo = Mathf.Min(vrState.Ammo, attack.maxAmmo);
+        string ammoText = attack.UsesAmmo ? $"　弾 {new string('●', ammo)}{new string('○', attack.maxAmmo - ammo)}" : "";
+        return $"だるま: {turn}{ammoText}　　{delay}";
     }
 }

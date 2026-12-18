@@ -1722,7 +1722,7 @@ MonoBehaviour:
   fieldAnchor: {fileID: 0}
   turnEnterAngle: 80
   turnExitAngle: 110
-  graceTime: 0.7
+  graceTime: 1
   spotAngle: 35
   moveSpeedThreshold: 0.5
   actionMoveWindow: 0.3

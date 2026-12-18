@@ -5,7 +5,8 @@ using UnityEngine;
 /// 片方の端を壁の裏に置けば「隠れる→出てくる」を再現できる。
 /// だるまさんがころんだ用に、
 /// ・VRが振り向いたら少し遅れて止まり、背中を向けたら少し遅れて動き出す
-/// ・撃たれる・見られると、しばらく消えてから開始位置に戻る
+/// ・止まるのを、グー（隠れる動作）を出したことにする。止まるのが猶予より遅いとバレる
+/// ・撃たれると、しばらく消えてから開始位置に戻る
 /// moveOffset がゼロなら、その場で止まったまま（倒されたときの復活だけ使う）。
 /// </summary>
 public class DummyTargetMover : MonoBehaviour
@@ -19,13 +20,13 @@ public class DummyTargetMover : MonoBehaviour
     [Header("だるまさんがころんだ")]
     [Tooltip("VRの振り向き（DarumaTurnController）に反応して止まる")]
     public bool reactToTurn = true;
-    [Tooltip("VRが振り向いてから止まるまでの秒数（この範囲でランダム）。猶予より遅いと見られる")]
+    [Tooltip("VRが振り向いてから止まるまでの秒数（この範囲でランダム）。猶予より遅いとバレる")]
     public Vector2 stopReactionTime = new Vector2(0.3f, 1.2f);
     [Tooltip("VRが背中を向けてから動き出すまでの秒数（この範囲でランダム）")]
     public Vector2 resumeReactionTime = new Vector2(0.2f, 0.8f);
 
     [Header("倒されたとき")]
-    [Tooltip("撃たれる・見られたら、この秒数だけ消えてから開始位置に戻る。0 なら消えない")]
+    [Tooltip("撃たれたら、この秒数だけ消えてから開始位置に戻る。0 なら消えない")]
     public float knockOutTime = 3f;
     [Tooltip("倒されてから消えるまでの秒数（色が変わるのを見せるため）")]
     public float knockOutDelay = 0.3f;
@@ -54,14 +55,12 @@ public class DummyTargetMover : MonoBehaviour
     {
         if (_target == null) return;
         _target.onHit.AddListener(OnKnocked);
-        _target.onSpotted.AddListener(OnKnocked);
     }
 
     void OnDisable()
     {
         if (_target == null) return;
         _target.onHit.RemoveListener(OnKnocked);
-        _target.onSpotted.RemoveListener(OnKnocked);
     }
 
     void Start()
@@ -111,6 +110,7 @@ public class DummyTargetMover : MonoBehaviour
 
         if (_frozen != _wantFrozen && Time.time >= _reactAt)
             _frozen = _wantFrozen;
+        if (_target != null) _target.IsHiding = _frozen;
     }
 
     // ---------------------------------------------------------------- 倒されたとき
@@ -165,7 +165,9 @@ public class DummyTargetMover : MonoBehaviour
     {
         foreach (var r in GetComponentsInChildren<Renderer>(true)) r.enabled = visible;
         foreach (var c in GetComponentsInChildren<Collider>(true)) c.enabled = visible;
-        if (_target != null) _target.enabled = visible;
+        if (_target == null) return;
+        _target.enabled = visible;
+        if (!visible) _target.SetRevealed(false);
     }
 
     void OnDrawGizmosSelected()

@@ -1,11 +1,13 @@
+using System;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// GazeAimer で狙っている相手に攻撃する。
-/// ・Dwell : 一定時間見つめ続けると攻撃（頭の動きだけで遊べる）
-/// ・Button: コントローラーのトリガー等で攻撃
+/// GazeAimer で狙っている相手に弾を撃つ。
+/// ・Dwell : 一定時間見つめ続けると撃つ（頭の動きだけで遊べる）
+/// ・Button: コントローラーのトリガー等で撃つ
+/// 弾（VRBullet）は、撃った瞬間の相手の位置へまっすぐ飛ぶ。遠くで横に動いている相手には外れる。
 /// </summary>
 public class VRAttackController : MonoBehaviour
 {
@@ -40,13 +42,37 @@ public class VRAttackController : MonoBehaviour
     [Tooltip("開始時の弾数")]
     [Min(0)] public int startAmmo = 0;
 
+    [Header("弾")]
+    // 目の高さ10m・手側の歩く速さ3m/sで、70m/s・半径0.35mなら、横に歩く相手に当たるのは約17mまで。
+    // それより遠いと、届くまでに相手が体の幅より動くので外れる（止まっている相手には当たる）
+    [Tooltip("弾の速さ（m/s）。遅いほど、遠くで横に動いている相手に当たりにくい")]
+    public float bulletSpeed = 70f;
+    [Tooltip("弾の当たり判定の半径（m）。相手の体の半径（VRTarget.bodyRadius）と足した距離まで近づけば当たる")]
+    public float bulletRadius = 0.35f;
+    [Tooltip("弾が飛ぶ最大の距離（m）")]
+    public float bulletRange = 150f;
+    [Tooltip("弾の見た目（任意）。未設定なら bulletColor の球を作る")]
+    public GameObject bulletPrefab;
+    [Tooltip("弾の見た目の直径（m）。bulletPrefab がないときだけ使う")]
+    public float bulletSize = 0.7f;
+    public Color bulletColor = new Color(1f, 0.35f, 0.1f);
+    [Tooltip("弾が出る位置。目からこれだけ下（m）")]
+    public float muzzleDrop = 0.5f;
+    [Tooltip("弾が出る位置。目から相手の方へこれだけ前（m）")]
+    public float muzzleForward = 1f;
+
     [Header("演出")]
-    [Tooltip("命中時に相手の位置に出すエフェクト（任意）")]
+    [Tooltip("弾が当たった・止まった位置に出すエフェクト（任意）")]
     public GameObject hitEffectPrefab;
     public float hitEffectLifetime = 2f;
 
-    [Tooltip("攻撃したとき（ネットワーク送信などをここに繋ぐ）")]
+    [Tooltip("撃ったとき。引数は狙った相手（当たるとは限らない）。ネットワーク送信などをここに繋ぐ")]
     public UnityEvent<VRTarget> onAttack = new UnityEvent<VRTarget>();
+    [Tooltip("弾が相手に当たったとき")]
+    public UnityEvent<VRTarget> onBulletHit = new UnityEvent<VRTarget>();
+
+    /// <summary>弾を撃ったとき。引数は、弾が出た位置と飛ぶ向き。オンラインで、手側の画面にも弾を出すために送る</summary>
+    public event Action<Vector3, Vector3> Fired;
 
     float _dwellTimer;
     VRTarget _dwellTarget;
@@ -149,14 +175,38 @@ public class VRAttackController : MonoBehaviour
         DwellProgress = 0f;
         if (UsesAmmo) Ammo--;
 
-        target.ReceiveHit();
+        Fire(target.AimPosition);
+        onAttack.Invoke(target);
+    }
 
+    /// <summary>aimの位置へ弾を撃つ。弾は目の少し下・少し前から出て、aimを通ってまっすぐ飛ぶ。</summary>
+    void Fire(Vector3 aim)
+    {
+        Vector3 eye = aimer != null && aimer.Head != null ? aimer.Head.position : transform.position;
+        Vector3 origin = eye + Vector3.down * muzzleDrop + (aim - eye).normalized * muzzleForward;
+        Vector3 direction = (aim - origin).normalized;
+        VRBullet.Create(bulletPrefab, bulletSize, bulletColor)
+            .Launch(origin, direction, bulletSpeed, bulletRadius, bulletRange, OnBulletImpact);
+        Fired?.Invoke(origin, direction);
+    }
+
+    /// <summary>
+    /// ほかの端末のVRが撃った弾を、見た目だけ出す。この端末のキャラには当たらない（当たったかはVRの端末が決める）。
+    /// このコンポーネントが無効（VRがほかの端末）でも使える。
+    /// </summary>
+    public void ShowBullet(Vector3 origin, Vector3 direction) =>
+        VRBullet.Create(bulletPrefab, bulletSize, bulletColor)
+            .Launch(origin, direction, bulletSpeed, bulletRadius, bulletRange, null);
+
+    void OnBulletImpact(VRTarget struck, Vector3 point)
+    {
         if (hitEffectPrefab != null)
         {
-            var fx = Instantiate(hitEffectPrefab, target.AimPosition, Quaternion.identity);
+            var fx = Instantiate(hitEffectPrefab, point, Quaternion.identity);
             Destroy(fx, hitEffectLifetime);
         }
-
-        onAttack.Invoke(target);
+        if (struck == null) return;
+        struck.ReceiveHit();
+        onBulletHit.Invoke(struck);
     }
 }

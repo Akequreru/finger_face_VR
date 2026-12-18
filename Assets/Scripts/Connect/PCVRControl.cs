@@ -33,7 +33,7 @@ public class PCVRControl : MonoBehaviour
         turn = GetComponent<DarumaTurnController>();
         attack = GetComponent<VRAttackController>();
         aimer = GetComponent<GazeAimer>();
-        attack.onAttack.AddListener(_ => hitTime = Time.time);
+        attack.onBulletHit.AddListener(_ => hitTime = Time.time); // 撃ったときではなく、弾が当たったとき
     }
 
     /// <summary>小窓の上に、VRの状態と、撃つために次に何をするかを出す。VRをDisplay 2に移しても同じ場所に出す。</summary>
