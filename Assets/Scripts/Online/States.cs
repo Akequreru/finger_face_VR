@@ -66,6 +66,14 @@ public struct VRState
     public byte Revealed;
     /// <summary>見張りの持ち時間を使い切って、目が疲れているか（手側がほとんど見えない）。</summary>
     public bool Tired;
+    /// <summary>
+    /// だるまの視界(HUD)に出している値。0〜255で0〜1。ほかのPCで、だるまの目の映像(VRMirrorView)を出すのに使う。
+    /// Watchは見張りの持ち時間の残り、Reloadは次の1発、Aimは撃てるようになるまで、Powerは強化弾。
+    /// </summary>
+    public byte Watch, Reload, Aim, Power;
+
+    public static byte ToByte(float value01) => (byte)Mathf.RoundToInt(Mathf.Clamp01(value01) * 255f);
+    public static float FromByte(byte value) => value / 255f;
 
     public bool IsRevealed(byte id) => (Revealed & (1 << id)) != 0;
 
@@ -77,6 +85,10 @@ public struct VRState
         w.Write(Ammo);
         w.Write(Revealed);
         w.Write(Tired);
+        w.Write(Watch);
+        w.Write(Reload);
+        w.Write(Aim);
+        w.Write(Power);
     }
 
     public static VRState Read(BinaryReader r) => new VRState
@@ -87,6 +99,10 @@ public struct VRState
         Ammo = r.ReadByte(),
         Revealed = r.ReadByte(),
         Tired = r.ReadBoolean(),
+        Watch = r.ReadByte(),
+        Reload = r.ReadByte(),
+        Aim = r.ReadByte(),
+        Power = r.ReadByte(),
     };
 }
 

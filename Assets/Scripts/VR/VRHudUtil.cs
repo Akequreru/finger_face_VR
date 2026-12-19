@@ -76,6 +76,49 @@ public static class VRHudUtil
         }
     }
 
+    /// <summary>
+    /// 再生していないときの見本(シーンに保存しない)にする。headの下の同じ名前の古いもの(前の見本など)は先に消しておくこと(RemoveOld)。
+    /// </summary>
+    public static void MarkPreview(GameObject hud, Mesh mesh, Material material)
+    {
+        if (Application.isPlaying) return;
+        hud.hideFlags = HideFlags.HideAndDontSave;
+        mesh.hideFlags = HideFlags.DontSave;
+        material.hideFlags = HideFlags.DontSave;
+    }
+
+    /// <summary>headの子で、nameという名前のものを消す(再生前の見本や、スクリプトを読み直す前に作ったもの)。</summary>
+    public static void RemoveOld(Transform head, string name)
+    {
+        for (int i = head.childCount - 1; i >= 0; i--)
+        {
+            var child = head.GetChild(i).gameObject;
+            if (child.name != name) continue;
+            if (Application.isPlaying) Object.Destroy(child);
+            else Object.DestroyImmediate(child);
+        }
+    }
+
+    /// <summary>HUDを片付ける。再生していないときは、親を非アクティブにしている途中でも消せるように、少し後で消す。</summary>
+    public static void Dispose(Transform hud, Mesh mesh, Material material = null)
+    {
+        if (Application.isPlaying)
+        {
+            if (hud != null) Object.Destroy(hud.gameObject);
+            if (mesh != null) Object.Destroy(mesh);
+            if (material != null) Object.Destroy(material);
+            return;
+        }
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.delayCall += () =>
+        {
+            if (hud != null) Object.DestroyImmediate(hud.gameObject);
+            if (mesh != null) Object.DestroyImmediate(mesh);
+            if (material != null) Object.DestroyImmediate(material);
+        };
+#endif
+    }
+
     public static void Apply(Mesh mesh, List<Vector3> v, List<Color32> c, List<int> t)
     {
         mesh.Clear();

@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ec8afd6ebc944c5682dab5a921668ad0, type: 3}
+  m_Name: VRHudColors
+  m_EditorClassIdentifier: 
+  outline: {r: 0, g: 0, b: 0, a: 0.6117647}
+  barBack: {r: 0.103773594, g: 0.09447313, b: 0.09447313, a: 0.40392157}
+  empty: {r: 0.5943396, g: 0.5943396, b: 0.5943396, a: 1}
+  health: {r: 0.05900679, g: 0.9622642, b: 0.10773657, a: 0.70980394}
+  healthText: {r: 1, g: 1, b: 1, a: 1}
+  view: {r: 0.1, g: 0.45, b: 1, a: 0.70980394}
+  viewTired: {r: 0.45, g: 0.45, b: 0.45, a: 1}
+  ammo: {r: 1, g: 0.8, b: 0, a: 0.36862746}
+  power: {r: 0.8886285, g: 0, b: 1, a: 1}
+  reload: {r: 1, g: 0.5, b: 0, a: 0.50980395}
+  reticle: {r: 1, g: 1, b: 1, a: 0.8}
+  reticleReady: {r: 1, g: 0.6, b: 0.1, a: 1}
+  reticleCooldown: {r: 0.5, g: 0.5, b: 0.5, a: 0.6}
+  normalGauge: {r: 1, g: 0.25, b: 0.1, a: 1}
+  aimRange: {r: 1, g: 1, b: 1, a: 0.15}
+  life: {r: 1, g: 1, b: 1, a: 1}
+  marker: {r: 1, g: 0.75, b: 0, a: 1}
+  vignetteTired: {r: 0, g: 0, b: 0, a: 0.92}
+  vignetteDamage: {r: 0.9, g: 0, b: 0, a: 0.75}

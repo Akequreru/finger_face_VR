@@ -40,6 +40,8 @@ public class DisplaySpawn : MonoBehaviour
     float selectableAt;                    // これより前は選べない
     float deadline = float.PositiveInfinity; // これを過ぎたら自動で出る
     bool IsWaiting => Time.time < selectableAt;
+    /// <summary>選ぶのに制限時間があるか。倒された後はある。試合の最初はない(まだ試合時間も進んでいない)。</summary>
+    public bool HasTimeLimit => !float.IsPositiveInfinity(deadline);
 
     DisplayCharacter character;
     PlayerScreen screen;

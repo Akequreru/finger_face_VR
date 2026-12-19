@@ -21,6 +21,7 @@ public class DisplayHandInput : MonoBehaviour
         if (MatchJudge.IsOver && ShotMenu.CanOperate(screen)) MatchJudge.Fire(point); // 結果の画面のボタン
         if (MatchJudge.IsOver || receiver.IsCommandMode || receiver.IsHideMode) return;
         // 出る場所を選んでいる間は、撃つ操作が「ここに出る」になる
+        if (spawn.IsSelecting && aimView != null && aimView.FireAtButton(point)) return; // 試合前の「照準を合わせる」
         if (spawn.IsSelecting) spawn.Select(point);
         else character.Shoot(point);
     }
@@ -31,7 +32,13 @@ public class DisplayHandInput : MonoBehaviour
     HandMove lastMove;
     PlayerScreen screen;
 
-    void Awake() => screen = GetComponent<PlayerScreen>();
+    HandAimDebugView aimView;
+
+    void Awake()
+    {
+        screen = GetComponent<PlayerScreen>();
+        aimView = GetComponent<HandAimDebugView>();
+    }
 
     void Update()
     {

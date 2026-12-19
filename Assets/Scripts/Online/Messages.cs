@@ -25,7 +25,7 @@ public struct OnlinePlayer
 public static class Messages
 {
     /// <summary>メッセージの形を変えたら1増やす。違う版どうしはつながらない。</summary>
-    public const int Version = 8;
+    public const int Version = 9;
 
     public const int MaxHands = 4;       // 手側のプレイヤーIDは0〜3
     public const byte VRPlayerId = 4;

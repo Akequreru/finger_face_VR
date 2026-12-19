@@ -8,6 +8,7 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// スマホVR(Cardboard)のタイトル。ゴーグルに入れたまま、ボタンを見つめて選ぶ(画面にもキーボードにも触らない)。
 /// 「ゲームに参加」→ 同じWi-Fiで見つかったダルマの部屋を選ぶ → PCが試合を始めるのを待つ。
+/// 「視界テスト」は、手側なしでダルマのステージに入り、だるまの視界の表示を確かめる(PhoneHudTest)。
 /// PCで起動するときに -phonevr を付けると、右ドラッグで見回して確かめられる。
 /// </summary>
 public class PhoneTitleMenu : MonoBehaviour
@@ -94,8 +95,9 @@ public class PhoneTitleMenu : MonoBehaviour
             case Page.Top:
                 Text("finger face VR", 1.15f, 0.32f);
                 Text("ダルマ(スマホVR)", 0.8f, 0.16f);
-                Button("ゲームに参加", 0.25f, () => Show(Page.Rooms));
-                Button("設定", -0.3f, () => Show(Page.Config));
+                Button("ゲームに参加", 0.3f, () => Show(Page.Rooms));
+                Button("視界テスト", -0.2f, StartHudTest, -0.55f, 1f);
+                Button("設定", -0.2f, () => Show(Page.Config), 0.55f, 1f);
                 Text($"ボタンを{gazeSeconds:0.#}秒見つめると決まります", -0.85f, 0.12f);
                 break;
             case Page.Rooms:
@@ -119,6 +121,12 @@ public class PhoneTitleMenu : MonoBehaviour
                 Button("戻る", -0.6f, () => Show(Page.Top));
                 break;
         }
+    }
+
+    static void StartHudTest()
+    {
+        PhoneHudTest.Requested = true;
+        GameScenes.Load(GameScenes.Daruma);
     }
 
     /// <summary>見つかった部屋のボタン。入れない部屋は文字だけ出す。</summary>

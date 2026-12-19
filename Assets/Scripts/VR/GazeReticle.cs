@@ -2,13 +2,21 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 視界中央の照準「＋」と、撃てるようになるまでの円ゲージを表示する。撃てるようになると「＋」がオレンジになる。
-/// 強化弾が貯まり始めると外側にもう1つの円ゲージが出て、撃てるようになると「＋」が強化弾の色（VRAttackController.powerColor）になる。
+/// 視界中央の照準（円と中心の点。見やすいように黒い縁付き）と、撃てるようになるまでの円ゲージを表示する。撃てるようになると照準がオレンジになる。
+/// 強化弾が貯まり始めると外側にもう1つの円ゲージが出て、撃てるようになると照準が強化弾の色（VRAttackController.powerColor）になる。
 /// 頭（カメラ）の子にメッシュを作って描くので、VRでもずれずに追従する。
+/// 再生していないときも、位置や大きさを確かめられるように、両方のゲージが途中まで貯まった見本を出す。
 /// </summary>
+[ExecuteAlways]
 public class GazeReticle : MonoBehaviour
 {
     public GazeAimer aimer;
+    [Tooltip("aimerがないときに使う頭(だるまの目の映像をほかのPCで出すとき)")]
+    public Transform head;
+    /// <summary>ゲージの値をほかから入れる(だるまの目の映像をほかのPCで出すとき)。charge・powerは0〜1。nullならattackから読む。</summary>
+    public System.Func<(float charge, float power)> gaugeSource;
+    [Tooltip("aimerがないときの、狙える範囲の円の角度(度)。0なら出さない")]
+    public float rangeAngle = 0f;
     public VRAttackController attack;
 
     [Header("配置（頭のローカル座標。XR Originの拡大率は自動で反映される）")]
@@ -25,8 +33,12 @@ public class GazeReticle : MonoBehaviour
     public float depthFollowSpeed = 15f;
 
     [Header("形")]
-    [Tooltip("＋の大きさ")]
+    [Tooltip("照準の円の直径")]
     public float crossSize = 0.03f;
+    [Tooltip("中心の点の半径")]
+    public float dotRadius = 0.003f;
+    [Tooltip("黒い縁の太さ")]
+    public float outline = 0.0025f;
     public float lineThickness = 0.003f;
     [Tooltip("撃てるようになるまでのゲージの半径")]
     public float gaugeRadius = 0.025f;
@@ -35,14 +47,10 @@ public class GazeReticle : MonoBehaviour
 
     [Header("狙える範囲の表示（調整用）")]
     public bool showAimRange = true;
-    public Color aimRangeColor = new Color(1f, 1f, 1f, 0.15f);
 
-    [Header("色")]
-    public Color idleColor = new Color(1f, 1f, 1f, 0.8f);
-    [Tooltip("撃てるようになったときの「＋」の色")]
-    public Color aimedColor = new Color(1f, 0.6f, 0.1f, 1f);
-    public Color cooldownColor = new Color(0.5f, 0.5f, 0.5f, 0.6f);
-    public Color gaugeColor = new Color(1f, 0.25f, 0.1f, 1f);
+
+    // 色は VRHudColors にまとめてある
+    static VRHudColors C => VRHudColors.Current;
 
     Transform _hud;
     Mesh _mesh;
@@ -61,33 +69,52 @@ public class GazeReticle : MonoBehaviour
     {
         if (_hud == null && !CreateHud()) return;
 
-        UpdateDepth();
+        bool playing = Application.isPlaying;
+        if (playing && aimer != null) UpdateDepth();
+        else if (gaugeSource != null) _hud.localPosition = new Vector3(0f, 0f, distance);
+        else _hud.localPosition = new Vector3(0f, 0f, distance);
 
-        bool ready = attack != null && attack.IsReady; // トリガーを引けば撃てる
-        bool powerReady = attack != null && attack.IsPowerReady;
-        bool cooling = attack != null && (attack.IsCoolingDown || !attack.HasAmmo); // 弾切れも灰色
-        float progress = attack != null ? attack.ChargeProgress : 0f;
-        float power = attack != null ? attack.PowerProgress : 0f;
-        Color crossColor = cooling ? cooldownColor : powerReady ? attack.powerColor : ready ? aimedColor : idleColor;
+        bool ready = playing && attack != null && attack.IsReady; // トリガーを引けば撃てる
+        bool powerReady = playing && attack != null && attack.IsPowerReady;
+        bool cooling = playing && attack != null && (attack.IsCoolingDown || !attack.HasAmmo); // 弾切れも灰色
+        float progress = playing ? (attack != null ? attack.ChargeProgress : 0f) : 0.7f; // 見本は途中まで
+        float power = playing ? (attack != null ? attack.PowerProgress : 0f) : 0.4f;
+        if (playing && gaugeSource != null)
+        {
+            (progress, power) = gaugeSource();
+            ready = progress >= 1f;
+            powerReady = power >= 1f;
+        }
+        Color crossColor = cooling ? C.reticleCooldown : powerReady ? C.power : ready ? C.reticleReady : C.reticle;
 
         _v.Clear(); _c.Clear(); _t.Clear();
 
         // 狙える範囲（aimAngle）の円
-        if (showAimRange && aimer != null)
+        float rangeDeg = aimer != null ? aimer.aimAngle : rangeAngle;
+        if (showAimRange && rangeDeg > 0f)
         {
-            float r = Mathf.Tan(aimer.aimAngle * Mathf.Deg2Rad) * distance;
-            VRHudUtil.AddArc(_v, _c, _t, r, lineThickness * 0.5f, 1f, 64, aimRangeColor);
+            float r = Mathf.Tan(rangeDeg * Mathf.Deg2Rad) * distance;
+            VRHudUtil.AddArc(_v, _c, _t, r, lineThickness * 0.5f, 1f, 64, C.aimRange);
         }
 
-        // ＋
-        VRHudUtil.AddQuad(_v, _c, _t, Vector2.zero, new Vector2(crossSize, lineThickness), crossColor);
-        VRHudUtil.AddQuad(_v, _c, _t, Vector2.zero, new Vector2(lineThickness, crossSize), crossColor);
+        // 円と中心の点。先に黒で一回り太く描いて、縁にする
+        float ring = crossSize * 0.5f, thick = lineThickness * 1.5f;
+        VRHudUtil.AddArc(_v, _c, _t, ring, thick + outline * 2f, 1f, 48, C.outline);
+        VRHudUtil.AddArc(_v, _c, _t, (dotRadius + outline) * 0.5f, dotRadius + outline, 1f, 16, C.outline);
+        VRHudUtil.AddArc(_v, _c, _t, ring, thick, 1f, 48, crossColor);
+        VRHudUtil.AddArc(_v, _c, _t, dotRadius * 0.5f, dotRadius, 1f, 16, crossColor);
 
         // 撃てるようになるまでのゲージ
         if (progress > 0f)
-            VRHudUtil.AddArc(_v, _c, _t, gaugeRadius, lineThickness * 1.5f, progress, 48, gaugeColor);
+        {
+            VRHudUtil.AddArc(_v, _c, _t, gaugeRadius, lineThickness * 1.5f + outline * 2f, progress, 48, C.outline);
+            VRHudUtil.AddArc(_v, _c, _t, gaugeRadius, lineThickness * 1.5f, progress, 48, C.normalGauge);
+        }
         if (power > 0f)
-            VRHudUtil.AddArc(_v, _c, _t, powerGaugeRadius, lineThickness * 1.5f, power, 48, attack.powerColor);
+        {
+            VRHudUtil.AddArc(_v, _c, _t, powerGaugeRadius, lineThickness * 1.5f + outline * 2f, power, 48, C.outline);
+            VRHudUtil.AddArc(_v, _c, _t, powerGaugeRadius, lineThickness * 1.5f, power, 48, C.power);
+        }
 
         VRHudUtil.Apply(_mesh, _v, _c, _t);
     }
@@ -136,17 +163,29 @@ public class GazeReticle : MonoBehaviour
 
     bool CreateHud()
     {
-        Transform head = aimer != null ? aimer.Head : null;
+        Transform head = aimer != null ? aimer.Head : this.head;
         if (head == null) return false;
 
-        var mf = VRHudUtil.CreateHudObject("Gaze Reticle", head, VRHudUtil.CreateOverlayMaterial(), out _mesh);
+        VRHudUtil.RemoveOld(head, "Gaze Reticle");
+        var material = VRHudUtil.CreateOverlayMaterial();
+        var mf = VRHudUtil.CreateHudObject("Gaze Reticle", head, material, out _mesh);
         _hud = mf.transform;
+        VRHudUtil.MarkPreview(_hud.gameObject, _mesh, material);
+        _depth = -1f;
         return true;
     }
 
-    void OnDestroy()
+    void OnDisable()
     {
-        if (_hud != null) Destroy(_hud.gameObject);
-        if (_mesh != null) Destroy(_mesh);
+        if (!Application.isPlaying) Cleanup();
+    }
+
+    void OnDestroy() => Cleanup();
+
+    void Cleanup()
+    {
+        VRHudUtil.Dispose(_hud, _mesh);
+        _hud = null;
+        _mesh = null;
     }
 }

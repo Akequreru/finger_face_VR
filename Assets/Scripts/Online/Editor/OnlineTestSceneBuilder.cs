@@ -24,6 +24,17 @@ public static class OnlineTestSceneBuilder
         Debug.Log($"Created {ScenePath}");
     }
 
+    /// <summary>スマホVRの視界テストを、エディタで再生して見る。ダルマのシーンを開いて、手側なしで始める。</summary>
+    [MenuItem("Tools/Online/Phone HUD Test In Editor")]
+    public static void PlayHudTest()
+    {
+        if (EditorApplication.isPlaying) return;
+        if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+        EditorSceneManager.OpenScene(GameScenes.Daruma);
+        PhoneHudTest.Requested = true;
+        EditorApplication.EnterPlaymode();
+    }
+
     [MenuItem("Tools/Online/Build Online Test (Windows)")]
     public static void Build() => BuildWindows(BuildOptions.ShowBuiltPlayer);
 

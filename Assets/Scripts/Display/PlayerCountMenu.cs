@@ -26,9 +26,12 @@ public class PlayerCountMenu : MonoBehaviour
     static readonly Rect ConfigButton = new Rect(0.2f, 0.1f, 0.27f, 0.13f);
     static readonly Rect TitleButton = new Rect(0.53f, 0.1f, 0.27f, 0.13f);
 
+    bool hudTest; // スマホVRの視界テスト。手側はいない
+
     void Awake()
     {
-        online = OnlineSession.InMatch;
+        hudTest = PhoneHudTest.Requested;
+        online = OnlineSession.InMatch || hudTest; // 視界テストでも、人数は選ばず手の受信も始めない
         if (online) return; // VR役では、手の受信を始めない
         menuReceiver = gameObject.AddComponent<HandAimReceiver>();
         menuReceiver.Fired += OnFired;
@@ -37,6 +40,11 @@ public class PlayerCountMenu : MonoBehaviour
     void Start()
     {
         if (!online) return;
+        if (hudTest)
+        {
+            PhoneHudTest.Begin(menuCamera);
+            return;
+        }
         var match = gameObject.AddComponent<OnlineMatch>();
         match.Begin(players, menuCamera);
         if (match.LocalHands > 0) Show(match.LocalHands);

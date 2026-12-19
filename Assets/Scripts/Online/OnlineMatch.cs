@@ -76,6 +76,7 @@ public class OnlineMatch : MonoBehaviour
                 for (int i = 0; i < hits; i++) // 強化弾は、壊れるまでの分をまとめて送る
                     Report(new GameEvent(GameEventType.CoverHit, Messages.VRPlayerId, (byte)index) { Position = point });
             };
+            ShowLivesOn(vr.GetComponent<DarumaHud>(), players[0].GetComponent<DisplayLives>().MaxLives);
             menuCamera.SetActive(false);
             if (PhoneVR.IsDevice) PhoneVR.Begin(vr.gameObject, PhoneTexts);
             else vr.GetComponent<PCVRControl>().UseWholeScreen();
@@ -86,6 +87,13 @@ public class OnlineMatch : MonoBehaviour
             vr.gameObject.SetActive(false); // 画面も操作も要らない。だるまの姿(VRFigure)は、この向きに合わせて回る
             for (int i = 0; i < room.Ids.Length; i++)
                 AddHand(room.Ids[i], players[i]);
+            // デモの撮影用に、だるまの目に映っているものをDisplay 2に出す(エディタか、-vrviewを付けたとき)
+            if (VRMirrorView.Enabled)
+            {
+                var mirror = VRMirrorView.Create(vr, () => vrStates.IsEmpty ? (VRState?)null : vrStates.Latest,
+                    () => remotes.Select(r => (r.Value, HandColors[r.Key])), () => hands.Select(h => h.character));
+                ShowLivesOn(mirror.Hud, players[0].GetComponent<DisplayLives>().MaxLives);
+            }
             if (hands.Count == 0) Watch(menuCamera.GetComponent<Camera>());
         }
         room.HandReceived += OnHand;
@@ -177,9 +185,24 @@ public class OnlineMatch : MonoBehaviour
         else Apply(e);
     }
 
+    /// <summary>だるまのHUD(または、だるまの目の映像のHUD)の左下に、手側の人を1人1行で出す。残機はKilledが届くたびに入れる。</summary>
+    void ShowLivesOn(DarumaHud hud, int maxLives)
+    {
+        if (hud == null) return;
+        hud.maxLives = maxLives;
+        hudRows = HandIds().OrderBy(id => id).ToList();
+        for (int i = 0; i < hudRows.Count; i++)
+            hud.SetPlayer(i, $"P{hudRows[i] + 1}", HandColors[hudRows[i]]);
+        huds.Add(hud);
+    }
+    readonly List<DarumaHud> huds = new List<DarumaHud>();
+    List<byte> hudRows;
+
     /// <summary>審判が決めたことを、この端末に反映する。</summary>
     void Apply(GameEvent e)
     {
+        if (e.Type == GameEventType.Killed)
+            foreach (var hud in huds) hud.SetLives(hudRows.IndexOf(e.Id), e.Value);
         var mine = hands.Find(h => h.id == e.Id).character; // この端末の人でなければnull
         switch (e.Type)
         {
@@ -345,6 +368,10 @@ public class OnlineMatch : MonoBehaviour
             room.SendVR(new VRState
             {
                 Time = now, Head = vr.transform.rotation, Turn = vr.State, Ammo = (byte)attack.Ammo, Revealed = revealed, Tired = vr.IsTired,
+                Watch = VRState.ToByte(vr.watchAllowance > 0f ? vr.WatchTimeLeft01 : 1f),
+                Reload = VRState.ToByte(vr.State == DarumaTurnController.TurnState.Back && !attack.IsAmmoFull ? vr.ChargeProgress : 0f),
+                Aim = VRState.ToByte(attack.ChargeProgress),
+                Power = VRState.ToByte(attack.PowerProgress),
             });
             return;
         }

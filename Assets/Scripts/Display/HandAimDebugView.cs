@@ -4,6 +4,7 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// 照準と、キャリブレーションの画面を描く。
 /// 自分の画面の右上の「照準合わせ」を、クリックするか2秒狙い続けると、その人だけキャリブレーションを始める。
+/// 試合前に出撃位置を選んでいる間(時間がまだ進んでいない)は、ボタンを見出しの下に大きく出し、撃っても始められる。
 /// Cキーでキャリブレーションを始める(Escで中止)。2人プレイでは、1キーで1Pだけ、2キーで2Pだけ。
 /// Rキーで手の動きの記録を開始・保存。記録中にスペースキーで印を付ける。
 /// </summary>
@@ -17,6 +18,7 @@ public class HandAimDebugView : MonoBehaviour
 
     HandAimReceiver receiver;
     PlayerScreen screen;
+    DisplaySpawn spawn; // 試合の画面にだけある
     Rect area; // この人の画面の範囲
 
     const float ButtonHoldSeconds = 2f; // 撃ち合いの途中で誤って始まらないように長めにする
@@ -31,6 +33,24 @@ public class HandAimDebugView : MonoBehaviour
     {
         receiver = GetComponent<HandAimReceiver>();
         screen = GetComponent<PlayerScreen>();
+        spawn = GetComponent<DisplaySpawn>();
+    }
+
+    /// <summary>試合前に出撃位置を選んでいるところか。このときはボタンを大きく出す(急がなくてよいので)。</summary>
+    bool BeforeMatch => spawn != null && spawn.IsSelecting && !spawn.HasTimeLimit;
+
+    /// <summary>
+    /// 撃った点(自分の画面の中の0〜1、左下が原点)が、試合前の大きなボタンなら、キャリブレーションを始めてtrue。
+    /// 出撃位置を選ぶ撃ちと重なるので、DisplayHandInputが先に聞く。
+    /// </summary>
+    public bool FireAtButton(Vector2 viewportPoint)
+    {
+        if (!BeforeMatch || receiver.IsCalibrating) return false;
+        var view = PlayerScreen.AreaOf(screen);
+        var point = new Vector2(viewportPoint.x * view.width, (1f - viewportPoint.y) * view.height);
+        if (!ButtonArea(view).Contains(point)) return false;
+        receiver.StartCalibration();
+        return true;
     }
 
     void Update()
@@ -53,10 +73,11 @@ public class HandAimDebugView : MonoBehaviour
         if (keyboard.spaceKey.wasPressedThisFrame) receiver.AddMark();
     }
 
-    /// <summary>右上のボタンの位置(自分の画面の中のピクセル)。</summary>
-    static Rect ButtonArea(Rect area)
+    /// <summary>ボタンの位置(自分の画面の中のピクセル)。ふだんは右上、試合前は見出し(出撃位置を選ぶ)の下の真ん中。</summary>
+    Rect ButtonArea(Rect area)
     {
         float h = area.height;
+        if (BeforeMatch) return new Rect((area.width - h * 0.6f) / 2f, h * 0.15f, h * 0.6f, h * 0.1f);
         return new Rect(area.width - h * 0.21f, h * 0.01f, h * 0.2f, h * 0.06f);
     }
 
@@ -65,9 +86,10 @@ public class HandAimDebugView : MonoBehaviour
     {
         var view = PlayerScreen.AreaOf(screen);
         var button = ButtonArea(view);
-        // 照準がずれていても届くように、画面の外側も当たりにする
-        bool aimed = receiver.HasHand && !receiver.IsCalibrating && !receiver.IsCommandMode && !receiver.IsHideMode
-            && receiver.Aim.x * view.width >= button.x && (1f - receiver.Aim.y) * view.height <= button.yMax;
+        var aim = new Vector2(receiver.Aim.x * view.width, (1f - receiver.Aim.y) * view.height);
+        // 右上のときは、照準がずれていても届くように、画面の外側も当たりにする
+        bool onButton = BeforeMatch ? button.Contains(aim) : aim.x >= button.x && aim.y <= button.yMax;
+        bool aimed = receiver.HasHand && !receiver.IsCalibrating && !receiver.IsCommandMode && !receiver.IsHideMode && onButton;
         buttonHeld = aimed ? buttonHeld + Time.unscaledDeltaTime : 0f;
         if (buttonHeld < ButtonHoldSeconds) return;
         buttonHeld = 0f;
@@ -109,9 +131,12 @@ public class HandAimDebugView : MonoBehaviour
     void DrawButton()
     {
         var button = ButtonArea(area);
-        var style = ShotMenu.ButtonStyle(0.022f, buttonHeld > 0f);
         int key = screen != null ? screen.Index + 1 : 1;
-        if (GUI.Button(button, $"照準合わせ[{key}]", style)) receiver.StartCalibration();
+        var style = ShotMenu.ButtonStyle(BeforeMatch ? 0.03f : 0.022f, buttonHeld > 0f);
+        string text = BeforeMatch ? $"照準を合わせる[{key}]\n<size={Mathf.RoundToInt(style.fontSize * 0.6f)}>ずれていたら、撃つか2秒狙う</size>"
+            : $"照準合わせ[{key}]";
+        style.richText = true;
+        if (GUI.Button(button, text, style)) receiver.StartCalibration();
         if (buttonHeld <= 0f) return;
         // 狙い続けている間、下から黄色のバーが伸びる
         float height = button.height * 0.2f;

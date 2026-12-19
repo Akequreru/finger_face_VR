@@ -18,6 +18,25 @@ public class RemoteHand : MonoBehaviour
     VRTarget target; // この端末がVRのときだけ
     float untargetableUntil;
 
+    /// <summary>プレイヤーID。</summary>
+    public byte Id { get; private set; }
+
+    /// <summary>体などの見た目(だるまの目の映像で、隠れている人を映さないのに使う)。</summary>
+    public Renderer[] Renderers => renderers;
+
+    /// <summary>だるまが狙う点。</summary>
+    public Vector3 AimPosition
+    {
+        get
+        {
+            var aim = transform.Find("AimPoint");
+            return aim != null ? aim.position : transform.position;
+        }
+    }
+
+    /// <summary>だるまの画面に映らないか。隠れきっているか、目が疲れていて姿を見せていない(撃っていない・出ていない)とき。だいたい。</summary>
+    public bool HiddenFromVR(bool tired) => !IsAlive || states.Latest.Concealed || (tired && !states.Latest.Exposed);
+
     /// <summary>場に出ているか。</summary>
     public bool IsAlive => !states.IsEmpty && states.Latest.Alive;
 
@@ -40,6 +59,7 @@ public class RemoteHand : MonoBehaviour
     public static RemoteHand Create(byte id, GameObject source, Color color, bool hittable = false)
     {
         var remote = new GameObject($"RemoteHand{id + 1}").AddComponent<RemoteHand>();
+        remote.Id = id;
         foreach (var name in new[] { "Body", "Head", "Gun", "AimPoint" })
         {
             var original = source.transform.Find(name);
