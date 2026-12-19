@@ -442,7 +442,7 @@ Camera:
   m_RenderingPath: -1
   m_TargetTexture: {fileID: 0}
   m_TargetDisplay: 0
-  m_TargetEye: 0
+  m_TargetEye: 3
   m_HDR: 1
   m_AllowMSAA: 1
   m_AllowDynamicResolution: 0
@@ -808,6 +808,37 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &145888866
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 145888867}
+  m_Layer: 0
+  m_Name: "HUD \u6B8B\u6A5F"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &145888867
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 145888866}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.62, y: -0.2, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 222682558}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &155471280
 GameObject:
@@ -1279,6 +1310,40 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &222682557
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 222682558}
+  m_Layer: 0
+  m_Name: HUD Layout
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &222682558
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 222682557}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1273664645}
+  - {fileID: 373827793}
+  - {fileID: 145888867}
+  m_Father: {fileID: 1754869395}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &222703104
 GameObject:
@@ -1954,6 +2019,37 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &373827792
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 373827793}
+  m_Layer: 0
+  m_Name: "HUD \u5F3E"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &373827793
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 373827792}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.17, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 222682558}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &424906228
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2095,13 +2191,14 @@ MonoBehaviour:
   normalColor: {r: 0.19999996, g: 0.75, b: 0.34999996, a: 1}
   aimedColor: {r: 1, g: 0.6, b: 0.1, a: 1}
   hitColor: {r: 1, g: 0, b: 0, a: 1}
-  spottedColor: {r: 0.8, g: 0.2, b: 1, a: 1}
+  revealedColor: {r: 0.8, g: 0.2, b: 1, a: 1}
   hitFlashTime: 0.2
+  bodyRadius: 0.45
   speedSmoothing: 20
   onHit:
     m_PersistentCalls:
       m_Calls: []
-  onSpotted:
+  onRevealed:
     m_PersistentCalls:
       m_Calls: []
 --- !u!1 &442537726
@@ -4557,6 +4654,37 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1273664644
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1273664645}
+  m_Layer: 0
+  m_Name: "HUD \u4F53\u529B"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1273664645
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1273664644}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.4, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 222682558}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1276473812
 GameObject:
   m_ObjectHideFlags: 0
@@ -5943,7 +6071,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 10, z: 15}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 222682558}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &1754869396
@@ -5978,12 +6107,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OffscreenTargetIndicator
   aimer: {fileID: 1754869402}
+  head: {fileID: 0}
+  sourceViewAngle: 60
   visibleAngle: 30
   includeHiddenTargets: 1
   distance: 1
   radius: 0.25
-  arrowSize: 0.04
-  arrowColor: {r: 1, g: 0.85, b: 0.1, a: 0.9}
+  usePlayerColor: 1
+  markerSize: 0.06
+  outline: 0.007
 --- !u!114 &1754869398
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5998,18 +6130,30 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DarumaHud
   turn: {fileID: 1754869400}
   attack: {fileID: 1754869401}
-  distance: 1
-  ammoY: -0.3
-  pipSize: 0.03
-  pipSpacing: 0.045
-  lineThickness: 0.006
-  ammoColor: {r: 1, g: 0.6, b: 0.1, a: 1}
-  emptyAmmoColor: {r: 1, g: 1, b: 1, a: 0.2}
-  chargeColor: {r: 0.4, g: 0.8, b: 1, a: 0.9}
-  graceColor: {r: 1, g: 0.9, b: 0.2, a: 0.8}
-  watchColor: {r: 1, g: 0.2, b: 0.2, a: 0.35}
-  spotFlashColor: {r: 1, g: 1, b: 1, a: 0.9}
-  spotFlashTime: 0.25
+  bindGame: 1
+  maxAmmo: 5
+  maxLives: 3
+  maxRows: 4
+  hudDistance: 1
+  border: 0.006
+  healthCenter: {x: 0, y: 0.4}
+  healthSize: {x: 0.56, y: 0.04}
+  healthTextHeight: 0.04
+  healthFormat: '{0}'
+  watchUnderHealth: 0
+  aimAngle: 5
+  watchHeight: 0.02
+  watchArcThickness: 0.012
+  watchArcGap: 0.008
+  ammoRowY: -0.17
+  ammoIconSize: {x: 0.03, y: 0.05}
+  ammoSpacing: 0.05
+  reloadHeight: 0.014
+  livesTopLeft: {x: -0.62, y: -0.2}
+  lifeIconSize: 0.045
+  lifeSpacing: 0.045
+  rowSpacing: 0.062
+  eliminatedAlpha: 0.35
 --- !u!114 &1754869399
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6023,6 +6167,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GazeReticle
   aimer: {fileID: 1754869402}
+  head: {fileID: 0}
+  rangeAngle: 0
   attack: {fileID: 1754869401}
   distance: 1
   matchDepth: 1
@@ -6030,14 +6176,12 @@ MonoBehaviour:
   maxDepth: 50
   depthFollowSpeed: 15
   crossSize: 0.03
+  dotRadius: 0.003
+  outline: 0.0025
   lineThickness: 0.003
   gaugeRadius: 0.025
+  powerGaugeRadius: 0.034
   showAimRange: 1
-  aimRangeColor: {r: 1, g: 1, b: 1, a: 0.15}
-  idleColor: {r: 1, g: 1, b: 1, a: 0.8}
-  aimedColor: {r: 1, g: 0.6, b: 0.1, a: 1}
-  cooldownColor: {r: 0.5, g: 0.5, b: 0.5, a: 0.6}
-  gaugeColor: {r: 1, g: 0.25, b: 0.1, a: 1}
 --- !u!114 &1754869400
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6056,18 +6200,20 @@ MonoBehaviour:
   turnEnterAngle: 80
   turnExitAngle: 110
   graceTime: 1
-  spotAngle: 35
+  revealDuration: 3
+  viewAngle: 35
   moveSpeedThreshold: 0.5
   actionMoveWindow: 0.3
-  spotConfirmTime: 0.15
-  chargeInterval: 1.5
+  autoChargeInterval: 8
+  watchTime: 10
+  watchRefillSeconds: 5
   onTurnToField:
     m_PersistentCalls:
       m_Calls: []
   onTurnAway:
     m_PersistentCalls:
       m_Calls: []
-  onSpotted:
+  onRevealed:
     m_PersistentCalls:
       m_Calls: []
 --- !u!114 &1754869401
@@ -6083,16 +6229,32 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VRAttackController
   aimer: {fileID: 1754869402}
-  mode: 2
-  dwellTime: 1
+  chargeTime: 1
   attackAction: {fileID: 0}
   debugKey: 2
   cooldown: 0.5
+  powerChargeTime: 1
+  powerAmmoCost: 3
+  powerSpeed: 20
+  powerTurnRate: 60
+  powerSize: 1
+  powerColor: {r: 1, g: 0.1, b: 0.4, a: 1}
   maxAmmo: 5
   startAmmo: 0
+  bulletSpeed: 70
+  bulletRadius: 0.35
+  bulletRange: 150
+  bulletPrefab: {fileID: 0}
+  bulletSize: 0.7
+  bulletColor: {r: 1, g: 0.35, b: 0.1, a: 1}
+  muzzleDrop: 0.5
+  muzzleForward: 1
   hitEffectPrefab: {fileID: 0}
   hitEffectLifetime: 2
   onAttack:
+    m_PersistentCalls:
+      m_Calls: []
+  onBulletHit:
     m_PersistentCalls:
       m_Calls: []
 --- !u!114 &1754869402
@@ -6115,6 +6277,7 @@ MonoBehaviour:
   obstacleMask:
     serializedVersion: 2
     m_Bits: 4294967295
+  coverMargin: 1
 --- !u!20 &1754869403
 Camera:
   m_ObjectHideFlags: 0
@@ -6158,7 +6321,7 @@ Camera:
   m_RenderingPath: -1
   m_TargetTexture: {fileID: 0}
   m_TargetDisplay: 0
-  m_TargetEye: 0
+  m_TargetEye: 3
   m_HDR: 1
   m_AllowMSAA: 1
   m_AllowDynamicResolution: 0
@@ -6405,6 +6568,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::VRFigure
   head: {fileID: 1754869395}
+  tiredFaceColor: {r: 0.25, g: 0.25, b: 0.28, a: 1}
 --- !u!4 &1925321332
 Transform:
   m_ObjectHideFlags: 0
@@ -7118,6 +7282,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: bb9064725b9a001499827178d02e8fda, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MatchJudge
+  timeLimit: 120
 --- !u!4 &2013272288
 Transform:
   m_ObjectHideFlags: 0
@@ -7655,13 +7820,14 @@ MonoBehaviour:
   normalColor: {r: 0.19999996, g: 0.45, b: 0.9, a: 1}
   aimedColor: {r: 1, g: 0.6, b: 0.1, a: 1}
   hitColor: {r: 1, g: 0, b: 0, a: 1}
-  spottedColor: {r: 0.8, g: 0.2, b: 1, a: 1}
+  revealedColor: {r: 0.8, g: 0.2, b: 1, a: 1}
   hitFlashTime: 0.2
+  bodyRadius: 0.45
   speedSmoothing: 20
   onHit:
     m_PersistentCalls:
       m_Calls: []
-  onSpotted:
+  onRevealed:
     m_PersistentCalls:
       m_Calls: []
 --- !u!1660057539 &9223372036854775807

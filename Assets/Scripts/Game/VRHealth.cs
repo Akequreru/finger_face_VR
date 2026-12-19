@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// VRのHP。手の側の弾が当たると減り、0で手の側の勝ち。
-/// だるまの部位ができるまでの仮のもので、どこに当たっても1減る。
+/// どこに当たっても1減る。HPが減るほど、だるま落としの段が下から抜けて低くなる(DarumaStack)。
 /// </summary>
 public class VRHealth : MonoBehaviour
 {

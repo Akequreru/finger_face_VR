@@ -9948,6 +9948,37 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8548367291780801371, guid: 043574398143349c0a70a54cc2c56611, type: 3}
   m_PrefabInstance: {fileID: 346143559}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &350050265
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 350050266}
+  m_Layer: 0
+  m_Name: "HUD \u6B8B\u6A5F"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &350050266
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 350050265}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.62, y: -0.2, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 717940331}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &355841046
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -14952,6 +14983,37 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &573784659
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 573784660}
+  m_Layer: 0
+  m_Name: "HUD \u4F53\u529B"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &573784660
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 573784659}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0.4, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 717940331}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &576087169
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -15177,7 +15239,7 @@ Camera:
   m_RenderingPath: -1
   m_TargetTexture: {fileID: 0}
   m_TargetDisplay: 0
-  m_TargetEye: 0
+  m_TargetEye: 3
   m_HDR: 1
   m_AllowMSAA: 1
   m_AllowDynamicResolution: 0
@@ -17393,6 +17455,40 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: 9c17feadd4b304e6da33490606959779, type: 3}
   m_PrefabInstance: {fileID: 697025197}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &717940330
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 717940331}
+  m_Layer: 0
+  m_Name: HUD Layout
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &717940331
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 717940330}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 1}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 573784660}
+  - {fileID: 894080062}
+  - {fileID: 350050266}
+  m_Father: {fileID: 728568373}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &719328240
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -17531,7 +17627,8 @@ Transform:
   m_LocalPosition: {x: 0.088959694, y: 11.16073, z: 15}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 717940331}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &728568374
@@ -17566,12 +17663,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::OffscreenTargetIndicator
   aimer: {fileID: 728568380}
+  head: {fileID: 0}
+  sourceViewAngle: 60
   visibleAngle: 30
   includeHiddenTargets: 1
   distance: 1
   radius: 0.25
-  arrowSize: 0.04
-  arrowColor: {r: 1, g: 0.85, b: 0.1, a: 0.9}
+  usePlayerColor: 1
+  markerSize: 0.06
+  outline: 0.007
 --- !u!114 &728568376
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -17586,16 +17686,30 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DarumaHud
   turn: {fileID: 728568378}
   attack: {fileID: 728568379}
-  distance: 1
-  ammoY: -0.3
-  pipSize: 0.03
-  pipSpacing: 0.045
-  lineThickness: 0.006
-  ammoColor: {r: 1, g: 0.6, b: 0.1, a: 1}
-  emptyAmmoColor: {r: 1, g: 1, b: 1, a: 0.2}
-  chargeColor: {r: 0.4, g: 0.8, b: 1, a: 0.9}
-  watchColor: {r: 1, g: 0.9, b: 0.3, a: 0.8}
-  tiredColor: {r: 0.55, g: 0.55, b: 0.55, a: 0.8}
+  bindGame: 1
+  maxAmmo: 5
+  maxLives: 3
+  maxRows: 4
+  hudDistance: 1
+  border: 0.006
+  healthCenter: {x: 0, y: 0.4}
+  healthSize: {x: 0.56, y: 0.04}
+  healthTextHeight: 0.04
+  healthFormat: '{0}'
+  watchUnderHealth: 0
+  aimAngle: 5
+  watchHeight: 0.02
+  watchArcThickness: 0.012
+  watchArcGap: 0.008
+  ammoRowY: -0.17
+  ammoIconSize: {x: 0.03, y: 0.05}
+  ammoSpacing: 0.05
+  reloadHeight: 0.014
+  livesTopLeft: {x: -0.62, y: -0.2}
+  lifeIconSize: 0.045
+  lifeSpacing: 0.045
+  rowSpacing: 0.062
+  eliminatedAlpha: 0.35
 --- !u!114 &728568377
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -17609,6 +17723,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GazeReticle
   aimer: {fileID: 728568380}
+  head: {fileID: 0}
+  rangeAngle: 0
   attack: {fileID: 728568379}
   distance: 1
   matchDepth: 1
@@ -17616,15 +17732,12 @@ MonoBehaviour:
   maxDepth: 50
   depthFollowSpeed: 15
   crossSize: 0.03
+  dotRadius: 0.003
+  outline: 0.0025
   lineThickness: 0.003
   gaugeRadius: 0.025
   powerGaugeRadius: 0.034
   showAimRange: 1
-  aimRangeColor: {r: 1, g: 1, b: 1, a: 0.15}
-  idleColor: {r: 1, g: 1, b: 1, a: 0.8}
-  aimedColor: {r: 1, g: 0.6, b: 0.1, a: 1}
-  cooldownColor: {r: 0.5, g: 0.5, b: 0.5, a: 0.6}
-  gaugeColor: {r: 1, g: 0.25, b: 0.1, a: 1}
 --- !u!114 &728568378
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -17647,8 +17760,9 @@ MonoBehaviour:
   viewAngle: 35
   moveSpeedThreshold: 0.5
   actionMoveWindow: 0.3
-  chargeInterval: 1.5
-  watchAllowance: 5
+  autoChargeInterval: 8
+  watchSeconds: 8
+  watchRefillSeconds: 5
   onTurnToField:
     m_PersistentCalls:
       m_Calls: []
@@ -17763,7 +17877,7 @@ Camera:
   m_RenderingPath: -1
   m_TargetTexture: {fileID: 0}
   m_TargetDisplay: 0
-  m_TargetEye: 0
+  m_TargetEye: 3
   m_HDR: 1
   m_AllowMSAA: 1
   m_AllowDynamicResolution: 0
@@ -25647,6 +25761,37 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 246706295}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &894080061
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 894080062}
+  m_Layer: 0
+  m_Name: "HUD \u5F3E"
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &894080062
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 894080061}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.17, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 717940331}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &901838053 stripped
 GameObject:

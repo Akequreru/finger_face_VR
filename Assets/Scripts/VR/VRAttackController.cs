@@ -14,6 +14,8 @@ using UnityEngine.Serialization;
 /// 弾（VRBullet）は、撃った瞬間の相手の位置へまっすぐ飛ぶ。遠くで横に動いている相手には外れる。
 /// 強化弾は遅いが、相手を追いかける。隠れきった相手は、その前の遮蔽物を追う。遮蔽物に当たると、1発で壊す。
 /// 遮蔽物に当たると傷が付き、何発かで壊れる（Cover.TakeHit）。
+/// だるまさんがころんだで背中を向けている間は撃たない（トリガーは光の玉を押すのに使う。ChargeOrbs）。
+/// 振り向いたあとは、トリガーを一度離すまで撃たない（押したまま振り向いて、すぐ撃ってしまわないように）。
 /// </summary>
 public class VRAttackController : MonoBehaviour
 {
@@ -91,6 +93,8 @@ public class VRAttackController : MonoBehaviour
     float _chargeTimer;
     UnityEngine.Object _chargeOn; // とらえている相手か遮蔽物
     float _nextAttackTime;
+    DarumaTurnController _turn;   // だるまさんがころんだでないときはnull
+    bool _waitRelease;            // トリガーを離すまで撃たない
 
     /// <summary>撃てるようになるまでの進み具合 0〜1（照準の円ゲージ表示用）</summary>
     public float ChargeProgress { get; private set; }
@@ -136,6 +140,7 @@ public class VRAttackController : MonoBehaviour
     void OnEnable()
     {
         if (aimer == null) aimer = GetComponent<GazeAimer>();
+        _turn = GetComponent<DarumaTurnController>();
         if (attackAction != null && attackAction.action != null)
             attackAction.action.Enable();
     }
@@ -145,6 +150,18 @@ public class VRAttackController : MonoBehaviour
         VRTarget target = aimer != null ? aimer.CurrentTarget : null;
         Cover cover = aimer != null && target == null ? aimer.CurrentCover : null;
         UnityEngine.Object aimed = target != null ? (UnityEngine.Object)target : cover;
+
+        bool pulled = IsTriggerPulled(out bool pressed);
+        if (_turn != null && _turn.isActiveAndEnabled && !_turn.IsFacingField)
+        {
+            _waitRelease = true; // 背中を向けている間は撃たず、振り向いたら一度離すまで待つ
+            aimed = null;
+        }
+        else if (_waitRelease)
+        {
+            if (pulled) pulled = pressed = false;
+            else _waitRelease = false;
+        }
 
         // とらえる相手が変わったら、はじめから貯め直す
         if (aimed != _chargeOn)
@@ -172,13 +189,12 @@ public class VRAttackController : MonoBehaviour
 
         // 強化弾は、貯まってから引いた瞬間だけ撃つ。
         // 通常弾は、撃てるようになっていれば引いた瞬間に、引いたまま待っていれば撃てるようになった瞬間に撃つ
-        bool pulled = IsTriggerPulled(out bool pressed);
         if (IsPowerReady && pressed) Attack(target, true);
         else if (IsReady && pulled) Attack(target, false);
     }
 
-    /// <summary>トリガーを引いているか。pressedは、このコマで引き始めたか。押してすぐ離したコマも数える</summary>
-    bool IsTriggerPulled(out bool pressed)
+    /// <summary>トリガーを引いているか。pressedは、このコマで引き始めたか。押してすぐ離したコマも数える。光の玉を押すのにも使う</summary>
+    public bool IsTriggerPulled(out bool pressed)
     {
         bool held = false;
         pressed = false;

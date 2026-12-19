@@ -50,9 +50,9 @@ public static class DisplayPlayerSceneBuilder
             scene = EditorSceneManager.OpenScene(baseScene, OpenSceneMode.Single);
             EditorSceneManager.SaveScene(scene, scenePath);
             // 土台のカメラと耳は、キャラのものと重ならないように外す
-            foreach (var camera in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (var camera in Object.FindObjectsByType<Camera>(FindObjectsInactive.Include))
                 camera.enabled = false;
-            foreach (var listener in Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (var listener in Object.FindObjectsByType<AudioListener>(FindObjectsInactive.Include))
                 listener.enabled = false;
         }
 

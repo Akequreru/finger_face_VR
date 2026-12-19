@@ -91,7 +91,7 @@ public static class StageDarumaSceneBuilder
 
         // 遮蔽物
         int covers = 0;
-        var colliders = Object.FindObjectsByType<Collider>(FindObjectsInactive.Include, FindObjectsSortMode.None) // 開閉で隠れている側の傘も
+        var colliders = Object.FindObjectsByType<Collider>(FindObjectsInactive.Include) // 開閉で隠れている側の傘も
             .Where(c => !c.isTrigger && !(c is TerrainCollider) && IsObstacle(c.transform) && !IsUnder(c.transform, avatar));
         foreach (var collider in colliders)
         {
@@ -102,11 +102,11 @@ public static class StageDarumaSceneBuilder
 
         // 手の側の出撃位置: 中心から一番遠い列(最遠からRowDepth以内)の遮蔽物だけ
         // 傘(Umbrellas)は視界をふさぐだけで、出撃位置にはしない
-        var all = Object.FindObjectsByType<Cover>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+        var all = Object.FindObjectsByType<Cover>(FindObjectsInactive.Include)
             .Where(c => !IsUnder(c.transform, FindDeep("Umbrellas"))).ToArray();
         float Distance(Cover c) => Vector3.ProjectOnPlane(c.GetComponent<Collider>().bounds.center - center, Vector3.up).magnitude;
         float farthest = all.Length == 0 ? 0f : all.Max(Distance);
-        var spawnPoint = Object.FindObjectsByType<Transform>(FindObjectsSortMode.None).FirstOrDefault(t => t.name == "SpawnPoint");
+        var spawnPoint = Object.FindObjectsByType<Transform>().FirstOrDefault(t => t.name == "SpawnPoint");
         int starts = 0;
         var report = new System.Text.StringBuilder();
         foreach (var cover in all.OrderByDescending(Distance))
@@ -119,7 +119,7 @@ public static class StageDarumaSceneBuilder
         }
         Debug.Log($"遮蔽物の一覧(中心からの距離):\n{report}");
         // だるまさんがころんだでは、遮蔽物はVRの弾で壊れる(ConnectTestと同じく2発)
-        foreach (var cover in Object.FindObjectsByType<Cover>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        foreach (var cover in Object.FindObjectsByType<Cover>(FindObjectsInactive.Include))
         {
             var breakable = new SerializedObject(cover);
             breakable.FindProperty("durability").intValue = CoverDurability;
@@ -130,14 +130,14 @@ public static class StageDarumaSceneBuilder
         if (spawn != null)
         {
             // SpawnPointは扇の右端にあるので、向きは出撃位置全体の真ん中から決める
-            var marks = Object.FindObjectsByType<StartCover>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            var marks = Object.FindObjectsByType<StartCover>(FindObjectsInactive.Include);
             var middle = marks.Length == 0 ? spawn.position
                 : marks.Aggregate(Vector3.zero, (sum, m) => sum + m.transform.position) / marks.Length;
             var toHand = Vector3.ProjectOnPlane(middle - center, Vector3.up);
             placement.toHand = toHand;
             var rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(center - spawn.position, Vector3.up)); // 中心(ダルマ)が奥になる
             var start = new Vector3(spawn.position.x, GroundY(spawn.position), spawn.position.z);
-            var players = Object.FindObjectsByType<PlayerScreen>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+            var players = Object.FindObjectsByType<PlayerScreen>(FindObjectsInactive.Include)
                 .OrderBy(p => p.name).ToArray();
             for (int i = 0; i < players.Length; i++)
                 players[i].transform.SetPositionAndRotation(start + rotation * Vector3.right * (1.5f * i), rotation);
@@ -176,7 +176,7 @@ public static class StageDarumaSceneBuilder
     }
 
     static Transform FindDeep(string name) =>
-        Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None).FirstOrDefault(t => t.name == name);
+        Object.FindObjectsByType<Transform>(FindObjectsInactive.Include).FirstOrDefault(t => t.name == name);
 
     static bool IsUnder(Transform t, Transform ancestor) => ancestor != null && t.IsChildOf(ancestor);
 
