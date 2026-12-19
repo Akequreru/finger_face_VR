@@ -25,7 +25,7 @@ public enum GameEventType : byte
     // ここからはガンファイト。後から足したので、頼むものと決めたものが混ざっている
     /// <summary>撃った弾が相手に当たった。Idは撃った人、Valueはダメージ。</summary>
     DuelHit,
-    /// <summary>撃った弾が遮蔽物に当たった。Valueは遮蔽物の番号、Positionは当たった所。ホストが全員に回す。</summary>
+    /// <summary>撃った弾が遮蔽物に当たった。Valueは遮蔽物の番号、Positionは当たった所。ホストが全員に回す。だるまさんがころんだでは、だるまの弾(Idはだるま)。</summary>
     CoverHit,
     /// <summary>もう一度遊びたい。</summary>
     Again,

@@ -2,38 +2,32 @@ using System;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.InputSystem;
+using UnityEngine.Serialization;
 
 /// <summary>
-/// GazeAimer で狙っている相手に弾を撃つ。
-/// ・Dwell : 一定時間見つめ続けると撃つ（頭の動きだけで遊べる）
-/// ・Button: コントローラーのトリガー等で撃つ
+/// GazeAimer で狙っている相手か遮蔽物に、トリガーで弾を撃つ。
+/// ・照準に chargeTime 秒とらえ続けると撃てるようになる。とらえている間は、その状態が続く
+/// ・撃てるようになる前に引いても撃たない。引いたまま待てば、撃てるようになった瞬間に撃ち、引いている間は連射する
+/// ・トリガーは、リモコン（スマホにはマウスとしてつながる）とPCの左クリック、ゲームパッドの右トリガー、attackAction のどれか
 /// 弾（VRBullet）は、撃った瞬間の相手の位置へまっすぐ飛ぶ。遠くで横に動いている相手には外れる。
+/// 遮蔽物に当たると傷が付き、何発かで壊れる（Cover.TakeHit）。
 /// </summary>
 public class VRAttackController : MonoBehaviour
 {
-    public enum TriggerMode
-    {
-        Dwell,
-        Button,
-        DwellOrButton,
-    }
-
     public GazeAimer aimer;
-    public TriggerMode mode = TriggerMode.DwellOrButton;
 
-    [Header("Dwell（見つめ続けて攻撃）")]
-    [Tooltip("攻撃までに見つめ続ける秒数")]
-    public float dwellTime = 1.0f;
+    [Header("撃つ")]
+    [Tooltip("照準にとらえてから、撃てるようになるまでの秒数")]
+    [FormerlySerializedAs("dwellTime")]
+    public float chargeTime = 1.0f;
 
-    [Header("Button（ボタンで攻撃）")]
-    [Tooltip("攻撃ボタン。例: XRI Right Interaction/Activate（右トリガー）")]
+    [Tooltip("トリガーの入力（任意）。例: XRI Right Interaction/Activate（右トリガー）。左クリックとゲームパッドの右トリガーは、設定しなくても使える")]
     public InputActionReference attackAction;
 
-    [Tooltip("エディタでのデバッグ用キー（実機ビルドでは無効）")]
+    [Tooltip("エディタでのデバッグ用キー。トリガーと同じ扱い（実機ビルドでは無効）")]
     public Key debugKey = Key.Enter;
 
-    [Header("共通")]
-    [Tooltip("攻撃後、次に攻撃できるまでの秒数")]
+    [Tooltip("撃ったあと、次に貯め始められるまでの秒数")]
     public float cooldown = 0.5f;
 
     [Header("弾数")]
@@ -66,7 +60,7 @@ public class VRAttackController : MonoBehaviour
     public GameObject hitEffectPrefab;
     public float hitEffectLifetime = 2f;
 
-    [Tooltip("撃ったとき。引数は狙った相手（当たるとは限らない）。ネットワーク送信などをここに繋ぐ")]
+    [Tooltip("撃ったとき。引数は狙った相手（当たるとは限らない。遮蔽物を狙ったときはnull）。ネットワーク送信などをここに繋ぐ")]
     public UnityEvent<VRTarget> onAttack = new UnityEvent<VRTarget>();
     [Tooltip("弾が相手に当たったとき")]
     public UnityEvent<VRTarget> onBulletHit = new UnityEvent<VRTarget>();
@@ -74,12 +68,18 @@ public class VRAttackController : MonoBehaviour
     /// <summary>弾を撃ったとき。引数は、弾が出た位置と飛ぶ向き。オンラインで、手側の画面にも弾を出すために送る</summary>
     public event Action<Vector3, Vector3> Fired;
 
-    float _dwellTimer;
-    VRTarget _dwellTarget;
+    /// <summary>弾が、壊れる遮蔽物に当たったとき。引数は、遮蔽物と当たった所。オンラインで、ほかの端末でも傷を付けるために送る</summary>
+    public event Action<Cover, Vector3> CoverStruck;
+
+    float _chargeTimer;
+    UnityEngine.Object _chargeOn; // とらえている相手か遮蔽物
     float _nextAttackTime;
 
-    /// <summary>見つめている時間の進み具合 0〜1（照準の円ゲージ表示用）</summary>
-    public float DwellProgress { get; private set; }
+    /// <summary>撃てるようになるまでの進み具合 0〜1（照準の円ゲージ表示用）</summary>
+    public float ChargeProgress { get; private set; }
+
+    /// <summary>撃てるようになっているか（トリガーを引けば撃つ）</summary>
+    public bool IsReady => ChargeProgress >= 1f;
 
     public bool IsCoolingDown => Time.time < _nextAttackTime;
 
@@ -88,9 +88,6 @@ public class VRAttackController : MonoBehaviour
     public bool UsesAmmo => maxAmmo > 0;
     public bool HasAmmo => !UsesAmmo || Ammo > 0;
     public bool IsAmmoFull => UsesAmmo && Ammo >= maxAmmo;
-
-    bool UsesDwell => mode != TriggerMode.Button;
-    bool UsesButton => mode != TriggerMode.Dwell;
 
     void Reset()
     {
@@ -120,62 +117,64 @@ public class VRAttackController : MonoBehaviour
     void Update()
     {
         VRTarget target = aimer != null ? aimer.CurrentTarget : null;
+        Cover cover = aimer != null && target == null ? aimer.CurrentCover : null;
+        UnityEngine.Object aimed = target != null ? (UnityEngine.Object)target : cover;
 
-        // 狙う相手が変わったら見つめ時間をリセット
-        if (target != _dwellTarget)
+        // とらえる相手が変わったら、はじめから貯め直す
+        if (aimed != _chargeOn)
         {
-            _dwellTarget = target;
-            _dwellTimer = 0f;
+            _chargeOn = aimed;
+            _chargeTimer = 0f;
         }
 
-        // 弾切れのときは見つめても溜まらない
-        if (target == null || IsCoolingDown || !HasAmmo)
+        // 弾切れのときは、とらえても貯まらない
+        if (aimed == null || IsCoolingDown || !HasAmmo)
         {
-            _dwellTimer = 0f;
-            DwellProgress = 0f;
+            _chargeTimer = 0f;
+            ChargeProgress = 0f;
             return;
         }
 
-        if (UsesButton && WasButtonPressed())
-        {
+        _chargeTimer += Time.deltaTime;
+        ChargeProgress = chargeTime > 0f ? Mathf.Clamp01(_chargeTimer / chargeTime) : 1f;
+
+        // 撃てるようになっていれば、引いた瞬間に撃つ。引いたまま待っていれば、撃てるようになった瞬間に撃つ
+        if (IsReady && IsTriggerPulled())
             Attack(target);
-            return;
-        }
-
-        if (UsesDwell)
-        {
-            _dwellTimer += Time.deltaTime;
-            DwellProgress = dwellTime > 0f ? Mathf.Clamp01(_dwellTimer / dwellTime) : 1f;
-            if (_dwellTimer >= dwellTime)
-                Attack(target);
-        }
-        else
-        {
-            DwellProgress = 0f;
-        }
     }
 
-    bool WasButtonPressed()
+    /// <summary>トリガーを引いているか。押してすぐ離したコマも数える</summary>
+    bool IsTriggerPulled()
     {
-        if (attackAction != null && attackAction.action != null && attackAction.action.WasPressedThisFrame())
+        var action = attackAction != null ? attackAction.action : null;
+        if (action != null && (action.IsPressed() || action.WasPressedThisFrame()))
+            return true;
+
+        var mouse = Mouse.current; // スマホでは、リモコンがマウスとしてつながる
+        if (mouse != null && (mouse.leftButton.isPressed || mouse.leftButton.wasPressedThisFrame))
+            return true;
+
+        var pad = Gamepad.current;
+        if (pad != null && (pad.rightTrigger.isPressed || pad.rightTrigger.wasPressedThisFrame))
             return true;
 
 #if UNITY_EDITOR
         var kb = Keyboard.current;
-        if (debugKey != Key.None && kb != null && kb[debugKey].wasPressedThisFrame)
+        if (debugKey != Key.None && kb != null && (kb[debugKey].isPressed || kb[debugKey].wasPressedThisFrame))
             return true;
 #endif
         return false;
     }
 
+    /// <summary>狙っている所（相手か遮蔽物）へ撃つ。遮蔽物を狙っているときは target が null</summary>
     void Attack(VRTarget target)
     {
         _nextAttackTime = Time.time + cooldown;
-        _dwellTimer = 0f;
-        DwellProgress = 0f;
+        _chargeTimer = 0f;
+        ChargeProgress = 0f;
         if (UsesAmmo) Ammo--;
 
-        Fire(target.AimPosition);
+        Fire(target != null ? target.AimPosition : aimer.AimPoint);
         onAttack.Invoke(target);
     }
 
@@ -198,12 +197,18 @@ public class VRAttackController : MonoBehaviour
         VRBullet.Create(bulletPrefab, bulletSize, bulletColor)
             .Launch(origin, direction, bulletSpeed, bulletRadius, bulletRange, null);
 
-    void OnBulletImpact(VRTarget struck, Vector3 point)
+    void OnBulletImpact(VRTarget struck, Collider blocker, Vector3 point)
     {
         if (hitEffectPrefab != null)
         {
             var fx = Instantiate(hitEffectPrefab, point, Quaternion.identity);
             Destroy(fx, hitEffectLifetime);
+        }
+        if (blocker != null && blocker.TryGetComponent<Cover>(out var cover) && cover.IsBreakable)
+        {
+            // ほかの端末にも知らせて、この端末でも傷を付ける。壊れると、裏に隠れていた人がよろける
+            CoverStruck?.Invoke(cover, point);
+            cover.TakeHit(point);
         }
         if (struck == null) return;
         struck.ReceiveHit();

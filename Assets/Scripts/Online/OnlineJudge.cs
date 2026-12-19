@@ -62,7 +62,8 @@ public class OnlineJudge
     public void Handle(GameEvent e, double now)
     {
         if (IsOver) return;
-        if (e.Type == GameEventType.VRFired) // 見た目だけなので、確かめずに回す。Idは手側の人ではない
+        // だるまが撃った弾と、だるまの弾が遮蔽物に当たったこと。確かめずに回す。Idは手側の人ではない
+        if (e.Type == GameEventType.VRFired || e.Type == GameEventType.CoverHit)
         {
             Decided?.Invoke(e);
             return;

@@ -278,7 +278,9 @@ public static class DisplayPlayerSceneBuilder
                 var position = Center + rotation * Vector3.back * rows[row].radius + Vector3.up * (rows[row].height / 2f);
                 var cover = Box($"Cover_{row}_{i}", position, new Vector3(2.5f, rows[row].height, 0.6f), material);
                 cover.transform.rotation = rotation; // 面を中心に向ける
-                cover.AddComponent<Cover>();
+                var breakable = new SerializedObject(cover.AddComponent<Cover>());
+                breakable.FindProperty("durability").intValue = 2; // VRの弾2発で壊れる
+                breakable.ApplyModifiedPropertiesWithoutUndo();
             }
         }
     }

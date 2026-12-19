@@ -63,6 +63,11 @@ public class OnlineMatch : MonoBehaviour
                 Position = origin,
                 Direction = direction,
             });
+            attack.CoverStruck += (cover, point) =>
+            {
+                int index = System.Array.IndexOf(covers, cover);
+                if (index >= 0) Report(new GameEvent(GameEventType.CoverHit, Messages.VRPlayerId, (byte)index) { Position = point });
+            };
             menuCamera.SetActive(false);
             if (PhoneVR.IsDevice) PhoneVR.Begin(vr.gameObject, PhoneTexts);
             else vr.GetComponent<PCVRControl>().UseWholeScreen();
@@ -145,6 +150,9 @@ public class OnlineMatch : MonoBehaviour
                 break;
             case GameEventType.VRFired when !IsVR:
                 attack.ShowBullet(e.Position, e.Direction);
+                break;
+            case GameEventType.CoverHit when !IsVR && e.Value < covers.Length: // だるまの端末では、もう傷を付けてある
+                covers[e.Value].TakeHit(e.Position); // 壊れたら、この端末の人で裏に隠れていた人がよろける
                 break;
             case GameEventType.Killed when mine != null:
                 mine.GetComponent<DisplayLives>().SetLives(e.Value);

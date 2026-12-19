@@ -9,15 +9,18 @@ public class Cover : MonoBehaviour
 
     public bool BlocksBullets => blocksBullets;
 
-    [Tooltip("何発当たると壊れるか。0なら壊れない")]
+    [Tooltip("何発当たると壊れるか。0なら壊れない。だるまさんがころんだでは、VRの弾で壊れる")]
     [SerializeField] int durability;
     int damage;
     GameObject cracks; // ひびをまとめる入れ物
 
+    /// <summary>弾で壊れるか。</summary>
+    public bool IsBreakable => durability > 0;
+
     /// <summary>pointに弾が1発当たった。耐久がなくなると壊れて消え、裏に隠れていたキャラはよろける。</summary>
     public void TakeHit(Vector3 point)
     {
-        if (durability <= 0) return;
+        if (durability <= 0 || !gameObject.activeSelf) return; // 壊れた後に届いた知らせは無視する
         damage++;
         if (damage < durability)
         {

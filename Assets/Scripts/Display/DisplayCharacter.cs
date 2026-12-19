@@ -35,15 +35,17 @@ public class DisplayCharacter : MonoBehaviour
 
     /// <summary>遮蔽物が壊れて棒立ちになっている。移動も隠れることもできない。</summary>
     public bool IsStaggered => Time.time < staggerUntil;
-    [Tooltip("遮蔽物が壊れたときに棒立ちになる秒数")]
+    [Tooltip("遮蔽物が壊れたときに棒立ちになる秒数(ガンファイト)")]
     [SerializeField] float staggerSeconds = 1f;
+    [Tooltip("だるまさんがころんだで、VRの弾で遮蔽物が壊れたときに棒立ちになる秒数。VRは壊したあと、次に撃てるまでに1.5秒ほどかかるので、それより長くする")]
+    [SerializeField] float darumaStaggerSeconds = 2f;
     float staggerUntil;
 
     public bool IsHidingBehind(Cover cover) => IsAlive && IsHiding && CoverAhead(transform.forward, 2.5f) == cover;
 
     public void Stagger()
     {
-        staggerUntil = Time.time + staggerSeconds;
+        staggerUntil = Time.time + (IsDuel ? staggerSeconds : darumaStaggerSeconds);
         IsHiding = false;
         heading = null;
         path.Clear();

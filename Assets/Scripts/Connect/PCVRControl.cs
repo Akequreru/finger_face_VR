@@ -3,7 +3,7 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// VR機器なしで、PCでVR側を操作する(接続テスト用)。
-/// 右ドラッグで見回す / Tで後ろを向く / Vで小窓とDisplay 2を切り替え。撃つのはEnterか見つめ続ける。
+/// 右ドラッグで見回す / Tで後ろを向く / Vで小窓とDisplay 2を切り替え。相手か遮蔽物を1秒とらえてから、左クリックで撃つ。
 /// </summary>
 [RequireComponent(typeof(Camera))]
 public class PCVRControl : MonoBehaviour
@@ -60,8 +60,13 @@ public class PCVRControl : MonoBehaviour
         string next;
         if (Time.time - hitTime < 1.5f) next = "命中！";
         else if (!attack.HasAmmo) next = "弾がない(Tで背中を向けて貯める)";
-        else if (aimer.CurrentTarget == null) next = "相手を中心に合わせる(右ドラッグ)";
-        else next = $"狙っている {Mathf.RoundToInt(attack.DwellProgress * 100)}%(Enterですぐ撃つ)";
+        else if (!aimer.HasAim) next = "相手か遮蔽物を中心に合わせる(右ドラッグ)";
+        else
+        {
+            string aimed = aimer.CurrentTarget != null ? "相手" : "遮蔽物";
+            next = attack.IsReady ? $"{aimed}を撃てる(左クリック。押したままなら連射)"
+                : $"{aimed}をとらえている {Mathf.RoundToInt(attack.ChargeProgress * 100)}%";
+        }
         GUI.Box(new Rect(area.x, area.y - line, area.width, line), next, style);
     }
 

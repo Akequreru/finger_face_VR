@@ -15,7 +15,7 @@ public class VRBullet : MonoBehaviour
 {
     Vector3 direction;
     float speed, radius, range, traveled;
-    Action<VRTarget, Vector3> impacted;
+    Action<VRTarget, Collider, Vector3> impacted;
     bool harmless;
     readonly HashSet<Collider> ignored = new HashSet<Collider>();
 
@@ -47,10 +47,11 @@ public class VRBullet : MonoBehaviour
 
     /// <summary>
     /// originからdirectionへ、毎秒speedで飛ばす。radiusは当たり判定の半径、rangeは飛ぶ最大の距離。
-    /// 何かに当たるか届かなくなったら、impacted(当たった相手、止まった位置)を呼んで消える。物に当たった・届かなかったときは相手がnull。
+    /// 何かに当たるか届かなくなったら、impacted(当たった相手、当たった物、止まった位置)を呼んで消える。
+    /// 相手に当たったときは物がnull、物に当たったときは相手がnull、届かなかったときはどちらもnull。
     /// impactedがnullなら見た目だけの弾で、手側のキャラには当たらない（当たったかは撃った端末が決める）。
     /// </summary>
-    public void Launch(Vector3 origin, Vector3 direction, float speed, float radius, float range, Action<VRTarget, Vector3> impacted)
+    public void Launch(Vector3 origin, Vector3 direction, float speed, float radius, float range, Action<VRTarget, Collider, Vector3> impacted)
     {
         transform.SetPositionAndRotation(origin, Quaternion.LookRotation(direction));
         this.direction = direction.normalized;
@@ -69,13 +70,13 @@ public class VRBullet : MonoBehaviour
         float step = Mathf.Min(speed * Time.deltaTime, range - traveled);
         if (step <= 0f)
         {
-            if (traveled >= range) Finish(null);
+            if (traveled >= range) Finish(null, null);
             return; // 時間が止まっている(勝敗が決まった後など)
         }
 
         Vector3 from = transform.position;
         float nearest = step;
-        bool blocked = false;
+        Collider blocker = null;
         VRTarget struck = null;
 
         // 遮蔽物・地面など。1コマで進む区間を調べる(速いので、位置だけ見ると壁をすり抜ける)
@@ -83,7 +84,7 @@ public class VRBullet : MonoBehaviour
         {
             if (hit.distance >= nearest || PassesThrough(hit.collider)) continue;
             nearest = hit.distance;
-            blocked = true;
+            blocker = hit.collider;
         }
 
         // 手側のキャラ。遮蔽物より手前で当たったときだけ
@@ -96,12 +97,13 @@ public class VRBullet : MonoBehaviour
             {
                 nearest = along;
                 struck = target;
+                blocker = null;
             }
         }
 
         transform.position = from + direction * nearest;
         traveled += nearest;
-        if (struck != null || blocked || traveled >= range) Finish(struck);
+        if (struck != null || blocker != null || traveled >= range) Finish(struck, blocker);
     }
 
     bool PassesThrough(Collider collider) =>
@@ -110,11 +112,11 @@ public class VRBullet : MonoBehaviour
         || collider.GetComponentInParent<VRHealth>() != null  // VR本人の体
         || collider.GetComponentInParent<VRTarget>() != null; // 手側のキャラは HitAlong で調べる
 
-    void Finish(VRTarget struck)
+    void Finish(VRTarget struck, Collider blocker)
     {
         var callback = impacted;
         impacted = null;
         Destroy(gameObject);
-        callback?.Invoke(struck, transform.position);
+        callback?.Invoke(struck, blocker, transform.position);
     }
 }
