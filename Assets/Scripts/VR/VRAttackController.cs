@@ -9,7 +9,10 @@ using UnityEngine.Serialization;
 /// ・照準に chargeTime 秒とらえ続けると撃てるようになる。とらえている間は、その状態が続く
 /// ・撃てるようになる前に引いても撃たない。引いたまま待てば、撃てるようになった瞬間に撃ち、引いている間は連射する
 /// ・トリガーは、リモコン（スマホにはマウスとしてつながる）とPCの左クリック、ゲームパッドの右トリガー、attackAction のどれか
+/// ・相手を撃てるようになってから、さらに powerChargeTime 秒とらえ続けると、強化弾を撃てる（弾を powerAmmoCost 発使う）。
+///   強化弾は、貯まってから引いた瞬間だけ。引いたまま待っていると、先に通常弾が出る。遮蔽物には通常弾だけ
 /// 弾（VRBullet）は、撃った瞬間の相手の位置へまっすぐ飛ぶ。遠くで横に動いている相手には外れる。
+/// 強化弾は遅いが、相手を追いかける。隠れきった相手は、その前の遮蔽物を追う。遮蔽物に当たると、1発で壊す。
 /// 遮蔽物に当たると傷が付き、何発かで壊れる（Cover.TakeHit）。
 /// </summary>
 public class VRAttackController : MonoBehaviour
@@ -29,6 +32,20 @@ public class VRAttackController : MonoBehaviour
 
     [Tooltip("撃ったあと、次に貯め始められるまでの秒数")]
     public float cooldown = 0.5f;
+
+    [Header("強化弾")]
+    [Tooltip("撃てるようになってから、さらにこの秒数、相手をとらえ続けると強化弾を撃てる。遮蔽物では貯まらない")]
+    public float powerChargeTime = 1.0f;
+    [Tooltip("強化弾で使う弾の数。これより少ないと貯まらない")]
+    [Min(1)] public int powerAmmoCost = 3;
+    [Tooltip("強化弾の速さ（m/s）。遅いほど、遠くの相手は遮蔽物に逃げ込める")]
+    public float powerSpeed = 20f;
+    [Tooltip("強化弾が曲がれる速さ（度/秒）。小さいほど曲がりにくい")]
+    public float powerTurnRate = 60f;
+    [Tooltip("強化弾の見た目の直径（m）。bulletPrefab がないときだけ使う")]
+    public float powerSize = 1f;
+    [Tooltip("強化弾の色。照準の「＋」も、強化弾を撃てるときはこの色になる")]
+    public Color powerColor = new Color(1f, 0.1f, 0.4f);
 
     [Header("弾数")]
     [Tooltip("持てる弾の最大数。0 なら制限なし（撃ち放題）")]
@@ -65,11 +82,11 @@ public class VRAttackController : MonoBehaviour
     [Tooltip("弾が相手に当たったとき")]
     public UnityEvent<VRTarget> onBulletHit = new UnityEvent<VRTarget>();
 
-    /// <summary>弾を撃ったとき。引数は、弾が出た位置と飛ぶ向き。オンラインで、手側の画面にも弾を出すために送る</summary>
-    public event Action<Vector3, Vector3> Fired;
+    /// <summary>弾を撃ったとき。引数は、弾が出た位置と飛ぶ向き、強化弾が追いかける相手（通常弾はnull）。オンラインで、手側の画面にも弾を出すために送る</summary>
+    public event Action<Vector3, Vector3, VRTarget> Fired;
 
-    /// <summary>弾が、壊れる遮蔽物に当たったとき。引数は、遮蔽物と当たった所。オンラインで、ほかの端末でも傷を付けるために送る</summary>
-    public event Action<Cover, Vector3> CoverStruck;
+    /// <summary>弾が、壊れる遮蔽物に当たったとき。引数は、遮蔽物と当たった所、何発分の傷か（強化弾は残り全部）。オンラインで、ほかの端末でも傷を付けるために送る</summary>
+    public event Action<Cover, Vector3, int> CoverStruck;
 
     float _chargeTimer;
     UnityEngine.Object _chargeOn; // とらえている相手か遮蔽物
@@ -80,6 +97,15 @@ public class VRAttackController : MonoBehaviour
 
     /// <summary>撃てるようになっているか（トリガーを引けば撃つ）</summary>
     public bool IsReady => ChargeProgress >= 1f;
+
+    /// <summary>強化弾を撃てるようになるまでの進み具合 0〜1。相手をとらえていて、弾が足りるときだけ進む</summary>
+    public float PowerProgress { get; private set; }
+
+    /// <summary>強化弾を撃てるようになっているか（引いた瞬間に強化弾を撃つ）</summary>
+    public bool IsPowerReady => PowerProgress >= 1f;
+
+    /// <summary>強化弾に必要な弾があるか</summary>
+    public bool HasPowerAmmo => !UsesAmmo || Ammo >= powerAmmoCost;
 
     public bool IsCoolingDown => Time.time < _nextAttackTime;
 
@@ -132,83 +158,124 @@ public class VRAttackController : MonoBehaviour
         {
             _chargeTimer = 0f;
             ChargeProgress = 0f;
+            PowerProgress = 0f;
             return;
         }
 
+        // 強化弾は、相手をとらえていて、弾が足りるときだけ貯まる。貯まらないときは、通常弾のところで止める
+        bool canPower = target != null && HasPowerAmmo;
         _chargeTimer += Time.deltaTime;
+        if (!canPower) _chargeTimer = Mathf.Min(_chargeTimer, chargeTime);
         ChargeProgress = chargeTime > 0f ? Mathf.Clamp01(_chargeTimer / chargeTime) : 1f;
+        PowerProgress = !canPower || !IsReady ? 0f
+            : powerChargeTime > 0f ? Mathf.Clamp01((_chargeTimer - chargeTime) / powerChargeTime) : 1f;
 
-        // 撃てるようになっていれば、引いた瞬間に撃つ。引いたまま待っていれば、撃てるようになった瞬間に撃つ
-        if (IsReady && IsTriggerPulled())
-            Attack(target);
+        // 強化弾は、貯まってから引いた瞬間だけ撃つ。
+        // 通常弾は、撃てるようになっていれば引いた瞬間に、引いたまま待っていれば撃てるようになった瞬間に撃つ
+        bool pulled = IsTriggerPulled(out bool pressed);
+        if (IsPowerReady && pressed) Attack(target, true);
+        else if (IsReady && pulled) Attack(target, false);
     }
 
-    /// <summary>トリガーを引いているか。押してすぐ離したコマも数える</summary>
-    bool IsTriggerPulled()
+    /// <summary>トリガーを引いているか。pressedは、このコマで引き始めたか。押してすぐ離したコマも数える</summary>
+    bool IsTriggerPulled(out bool pressed)
     {
+        bool held = false;
+        pressed = false;
+
         var action = attackAction != null ? attackAction.action : null;
-        if (action != null && (action.IsPressed() || action.WasPressedThisFrame()))
-            return true;
+        if (action != null)
+        {
+            held |= action.IsPressed();
+            pressed |= action.WasPressedThisFrame();
+        }
 
         var mouse = Mouse.current; // スマホでは、リモコンがマウスとしてつながる
-        if (mouse != null && (mouse.leftButton.isPressed || mouse.leftButton.wasPressedThisFrame))
-            return true;
+        if (mouse != null)
+        {
+            held |= mouse.leftButton.isPressed;
+            pressed |= mouse.leftButton.wasPressedThisFrame;
+        }
 
         var pad = Gamepad.current;
-        if (pad != null && (pad.rightTrigger.isPressed || pad.rightTrigger.wasPressedThisFrame))
-            return true;
+        if (pad != null)
+        {
+            held |= pad.rightTrigger.isPressed;
+            pressed |= pad.rightTrigger.wasPressedThisFrame;
+        }
 
 #if UNITY_EDITOR
         var kb = Keyboard.current;
-        if (debugKey != Key.None && kb != null && (kb[debugKey].isPressed || kb[debugKey].wasPressedThisFrame))
-            return true;
+        if (debugKey != Key.None && kb != null)
+        {
+            held |= kb[debugKey].isPressed;
+            pressed |= kb[debugKey].wasPressedThisFrame;
+        }
 #endif
-        return false;
+        return held || pressed;
     }
 
-    /// <summary>狙っている所（相手か遮蔽物）へ撃つ。遮蔽物を狙っているときは target が null</summary>
-    void Attack(VRTarget target)
+    /// <summary>狙っている所（相手か遮蔽物）へ撃つ。遮蔽物を狙っているときは target が null。powerなら強化弾</summary>
+    void Attack(VRTarget target, bool power)
     {
         _nextAttackTime = Time.time + cooldown;
         _chargeTimer = 0f;
         ChargeProgress = 0f;
-        if (UsesAmmo) Ammo--;
+        PowerProgress = 0f;
+        if (UsesAmmo) Ammo = Mathf.Max(0, Ammo - (power ? powerAmmoCost : 1));
 
-        Fire(target != null ? target.AimPosition : aimer.AimPoint);
+        Fire(target != null ? target.AimPosition : aimer.AimPoint, power ? target : null);
         onAttack.Invoke(target);
     }
 
-    /// <summary>aimの位置へ弾を撃つ。弾は目の少し下・少し前から出て、aimを通ってまっすぐ飛ぶ。</summary>
-    void Fire(Vector3 aim)
+    /// <summary>aimの位置へ弾を撃つ。弾は目の少し下・少し前から出て、aimを通って飛ぶ。chaseがあれば、それを追いかける強化弾。</summary>
+    void Fire(Vector3 aim, VRTarget chase)
     {
         Vector3 eye = aimer != null && aimer.Head != null ? aimer.Head.position : transform.position;
         Vector3 origin = eye + Vector3.down * muzzleDrop + (aim - eye).normalized * muzzleForward;
         Vector3 direction = (aim - origin).normalized;
-        VRBullet.Create(bulletPrefab, bulletSize, bulletColor)
-            .Launch(origin, direction, bulletSpeed, bulletRadius, bulletRange, OnBulletImpact);
-        Fired?.Invoke(origin, direction);
+        bool power = chase != null;
+        Launch(origin, direction, power, power ? Chase(chase) : null, (struck, blocker, point) => OnBulletImpact(struck, blocker, point, power));
+        Fired?.Invoke(origin, direction, chase);
     }
 
     /// <summary>
     /// ほかの端末のVRが撃った弾を、見た目だけ出す。この端末のキャラには当たらない（当たったかはVRの端末が決める）。
-    /// このコンポーネントが無効（VRがほかの端末）でも使える。
+    /// powerなら強化弾で、homingが返す所を追いかける。このコンポーネントが無効（VRがほかの端末）でも使える。
     /// </summary>
-    public void ShowBullet(Vector3 origin, Vector3 direction) =>
-        VRBullet.Create(bulletPrefab, bulletSize, bulletColor)
-            .Launch(origin, direction, bulletSpeed, bulletRadius, bulletRange, null);
+    public void ShowBullet(Vector3 origin, Vector3 direction, bool power = false, Func<Vector3?> homing = null) =>
+        Launch(origin, direction, power, homing, null);
 
-    void OnBulletImpact(VRTarget struck, Collider blocker, Vector3 point)
+    /// <summary>
+    /// 強化弾が追いかける所。隠れきった相手は弾が当たらないので、その前の遮蔽物を追う（すり抜けないように）。
+    /// 相手がやられた（VRTarget が無効で、隠れきってもいない）ら null を返し、弾は見失う
+    /// </summary>
+    public static Func<Vector3?> Chase(VRTarget target) => () =>
+        target == null ? null
+        : target.isActiveAndEnabled ? target.AimPosition
+        : target.IsConcealed ? Cover.InFrontOf(target.transform.position, target.AimPosition)
+        : (Vector3?)null;
+
+    void Launch(Vector3 origin, Vector3 direction, bool power, Func<Vector3?> homing, Action<VRTarget, Collider, Vector3> impacted)
+    {
+        var bullet = VRBullet.Create(bulletPrefab, power ? powerSize : bulletSize, power ? powerColor : bulletColor);
+        bullet.Launch(origin, direction, power ? powerSpeed : bulletSpeed, bulletRadius, bulletRange, impacted);
+        if (power && homing != null) bullet.Homing(homing, powerTurnRate);
+    }
+
+    void OnBulletImpact(VRTarget struck, Collider blocker, Vector3 point, bool power)
     {
         if (hitEffectPrefab != null)
         {
             var fx = Instantiate(hitEffectPrefab, point, Quaternion.identity);
             Destroy(fx, hitEffectLifetime);
         }
-        if (blocker != null && blocker.TryGetComponent<Cover>(out var cover) && cover.IsBreakable)
+        if (blocker != null && blocker.TryGetComponent<Cover>(out var cover) && cover.Remaining > 0)
         {
-            // ほかの端末にも知らせて、この端末でも傷を付ける。壊れると、裏に隠れていた人がよろける
-            CoverStruck?.Invoke(cover, point);
-            cover.TakeHit(point);
+            // ほかの端末にも知らせて、この端末でも傷を付ける。壊れると、裏に隠れていた人がよろける。強化弾は1発で壊す
+            int hits = power ? cover.Remaining : 1;
+            CoverStruck?.Invoke(cover, point, hits);
+            for (int i = 0; i < hits; i++) cover.TakeHit(point);
         }
         if (struck == null) return;
         struck.ReceiveHit();

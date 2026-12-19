@@ -55,7 +55,9 @@ public class PCVRControl : MonoBehaviour
         string state = turn.State == DarumaTurnController.TurnState.Back ? "背中を向けている(弾を貯める)"
             : turn.State == DarumaTurnController.TurnState.Grace ? "振り向いた" : "見張り中";
         var ammo = new string('●', attack.Ammo) + new string('○', attack.maxAmmo - attack.Ammo);
-        GUI.Box(new Rect(area.x, area.y - line * 2f, area.width, line), $"VR: {state}  弾 {ammo}", style);
+        string watch = turn.watchAllowance <= 0f ? ""
+            : turn.IsTired ? "  目が疲れた(手側が見えない)" : $"  持ち時間 {turn.WatchTimeLeft:0.0}秒";
+        GUI.Box(new Rect(area.x, area.y - line * 2f, area.width, line), $"VR: {state}  弾 {ammo}{watch}", style);
 
         string next;
         if (Time.time - hitTime < 1.5f) next = "命中！";
@@ -64,7 +66,9 @@ public class PCVRControl : MonoBehaviour
         else
         {
             string aimed = aimer.CurrentTarget != null ? "相手" : "遮蔽物";
-            next = attack.IsReady ? $"{aimed}を撃てる(左クリック。押したままなら連射)"
+            next = attack.IsPowerReady ? $"{aimed}に強化弾を撃てる(左クリック)"
+                : attack.PowerProgress > 0f ? $"{aimed}を撃てる(左クリック)。強化弾 {Mathf.RoundToInt(attack.PowerProgress * 100)}%"
+                : attack.IsReady ? $"{aimed}を撃てる(左クリック。押したままなら連射)"
                 : $"{aimed}をとらえている {Mathf.RoundToInt(attack.ChargeProgress * 100)}%";
         }
         GUI.Box(new Rect(area.x, area.y - line, area.width, line), next, style);

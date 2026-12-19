@@ -13,10 +13,13 @@ public struct HandState
     public Quaternion Gun;
     /// <summary>背の高さ。立っているときを1とした比率。</summary>
     public float Height;
-    /// <summary>Hidingは、グー（隠れる動作）を出しているか。Concealedは、遮蔽物の裏で隠れきっているか。</summary>
-    public bool Alive, Moving, Concealed, Hiding;
+    /// <summary>
+    /// Hidingは、グー（隠れる動作）を出しているか。Concealedは、遮蔽物の裏で隠れきっているか。
+    /// Exposedは、遮蔽物を壊されて、隠れきれずVRから必ず見える間か（だるまの目が疲れていても見える）。
+    /// </summary>
+    public bool Alive, Moving, Concealed, Hiding, Exposed;
 
-    [Flags] enum Flag : byte { Alive = 1, Moving = 2, Concealed = 4, Hiding = 8 }
+    [Flags] enum Flag : byte { Alive = 1, Moving = 2, Concealed = 4, Hiding = 8, Exposed = 16 }
 
     public void Write(BinaryWriter w)
     {
@@ -27,7 +30,7 @@ public struct HandState
         StateIO.Write(w, Gun);
         w.Write(Height);
         w.Write((byte)((Alive ? Flag.Alive : 0) | (Moving ? Flag.Moving : 0) | (Concealed ? Flag.Concealed : 0)
-            | (Hiding ? Flag.Hiding : 0)));
+            | (Hiding ? Flag.Hiding : 0) | (Exposed ? Flag.Exposed : 0)));
     }
 
     public static HandState Read(BinaryReader r)
@@ -46,6 +49,7 @@ public struct HandState
         state.Moving = (flags & Flag.Moving) != 0;
         state.Concealed = (flags & Flag.Concealed) != 0;
         state.Hiding = (flags & Flag.Hiding) != 0;
+        state.Exposed = (flags & Flag.Exposed) != 0;
         return state;
     }
 }
@@ -60,6 +64,8 @@ public struct VRState
     public byte Ammo;
     /// <summary>バレている手側の人。プレイヤーIDの番号のビットが立つ。決めるのはVRの端末。</summary>
     public byte Revealed;
+    /// <summary>見張りの持ち時間を使い切って、目が疲れているか（手側がほとんど見えない）。</summary>
+    public bool Tired;
 
     public bool IsRevealed(byte id) => (Revealed & (1 << id)) != 0;
 
@@ -70,6 +76,7 @@ public struct VRState
         w.Write((byte)Turn);
         w.Write(Ammo);
         w.Write(Revealed);
+        w.Write(Tired);
     }
 
     public static VRState Read(BinaryReader r) => new VRState
@@ -79,6 +86,7 @@ public struct VRState
         Turn = (DarumaTurnController.TurnState)r.ReadByte(),
         Ammo = r.ReadByte(),
         Revealed = r.ReadByte(),
+        Tired = r.ReadBoolean(),
     };
 }
 

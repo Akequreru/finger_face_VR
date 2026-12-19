@@ -58,15 +58,17 @@ public class OnlineMatch : MonoBehaviour
 
         if (IsVR)
         {
-            attack.Fired += (origin, direction) => Report(new GameEvent(GameEventType.VRFired, Messages.VRPlayerId)
+            attack.Fired += (origin, direction, chase) => Report(new GameEvent(GameEventType.VRFired, Messages.VRPlayerId, ChaseValue(chase))
             {
                 Position = origin,
                 Direction = direction,
             });
-            attack.CoverStruck += (cover, point) =>
+            attack.CoverStruck += (cover, point, hits) =>
             {
                 int index = System.Array.IndexOf(covers, cover);
-                if (index >= 0) Report(new GameEvent(GameEventType.CoverHit, Messages.VRPlayerId, (byte)index) { Position = point });
+                if (index < 0) return;
+                for (int i = 0; i < hits; i++) // 強化弾は、壊れるまでの分をまとめて送る
+                    Report(new GameEvent(GameEventType.CoverHit, Messages.VRPlayerId, (byte)index) { Position = point });
             };
             menuCamera.SetActive(false);
             if (PhoneVR.IsDevice) PhoneVR.Begin(vr.gameObject, PhoneTexts);
@@ -120,6 +122,24 @@ public class OnlineMatch : MonoBehaviour
         };
     }
 
+    /// <summary>だるまの弾の知らせのValue。0は通常弾、それ以外は強化弾で、追いかける人のID+1。追う人が分からなければ255。</summary>
+    byte ChaseValue(VRTarget chase)
+    {
+        if (chase == null) return 0;
+        foreach (var remote in remotes)
+            if (remote.Value.Target == chase) return (byte)(remote.Key + 1);
+        return byte.MaxValue;
+    }
+
+    /// <summary>強化弾の見た目が追いかける所。この端末の人はその人の狙う点、ほかの端末の人は届いた位置。</summary>
+    System.Func<Vector3?> HomingTo(int id)
+    {
+        var mine = hands.Find(h => h.id == id).character;
+        if (mine != null) return VRAttackController.Chase(mine.GetComponent<VRTarget>());
+        if (remotes.TryGetValue((byte)Mathf.Clamp(id, 0, 255), out var remote)) return remote.HomingPoint;
+        return null; // 追う人が分からないときは、まっすぐ飛ばす
+    }
+
     IEnumerable<byte> HandIds() => room.Players.Select(p => p.Id).Where(id => id != Messages.VRPlayerId);
 
     /// <summary>この端末で起きたことを、審判に知らせる。</summary>
@@ -149,7 +169,8 @@ public class OnlineMatch : MonoBehaviour
                 remote.Shoot(e.Position, e.Direction, hands.Select(h => h.character).ToArray());
                 break;
             case GameEventType.VRFired when !IsVR:
-                attack.ShowBullet(e.Position, e.Direction);
+                bool power = e.Value != 0;
+                attack.ShowBullet(e.Position, e.Direction, power, power ? HomingTo(e.Value - 1) : null);
                 break;
             case GameEventType.CoverHit when !IsVR && e.Value < covers.Length: // だるまの端末では、もう傷を付けてある
                 covers[e.Value].TakeHit(e.Position); // 壊れたら、この端末の人で裏に隠れていた人がよろける
@@ -238,6 +259,7 @@ public class OnlineMatch : MonoBehaviour
         if (IsVR || vrStates.IsEmpty) return;
         var (from, to, rate) = vrStates.Sample(Time.realtimeSinceStartupAsDouble);
         vr.transform.rotation = Quaternion.Slerp(from.Head, to.Head, rate);
+        vr.Mirror(vrStates.Latest.Turn, vrStates.Latest.Tired); // 「だるまに見られている」の表示と、だるまの顔に使う。振り向きの文字と同じく遅らせない
         // バレたかは遅らせずに出す
         foreach (var (id, character) in hands)
             character.GetComponent<VRTarget>().SetRevealed(character.IsAlive && vrStates.Latest.IsRevealed(id));
@@ -272,7 +294,10 @@ public class OnlineMatch : MonoBehaviour
             byte revealed = 0;
             foreach (var (id, remote) in remotes)
                 if (remote.IsRevealed) revealed |= (byte)(1 << id);
-            room.SendVR(new VRState { Time = now, Head = vr.transform.rotation, Turn = vr.State, Ammo = (byte)attack.Ammo, Revealed = revealed });
+            room.SendVR(new VRState
+            {
+                Time = now, Head = vr.transform.rotation, Turn = vr.State, Ammo = (byte)attack.Ammo, Revealed = revealed, Tired = vr.IsTired,
+            });
             return;
         }
         foreach (var (id, character) in hands)
@@ -289,6 +314,7 @@ public class OnlineMatch : MonoBehaviour
                 Moving = character.IsMoving,
                 Concealed = character.IsConcealed,
                 Hiding = character.IsHiding,
+                Exposed = character.IsExposed,
             };
             room.SendHand(state);
             judge?.Observe(state, now);
@@ -318,12 +344,9 @@ public class OnlineMatch : MonoBehaviour
         if (vrStates.IsEmpty) return $"だるまを待っています　　{delay}";
         var vrState = vrStates.Latest;
         // 止まるのが間に合うように、振り向きの文字は遅らせずに出す
-        string turn = vrState.Turn switch
-        {
-            DarumaTurnController.TurnState.Back => "背中を向けている",
-            DarumaTurnController.TurnState.Grace => "振り向いた！",
-            _ => "見張り中",
-        };
+        string turn = vrState.Turn == DarumaTurnController.TurnState.Back ? "背中を向けている"
+            : vrState.Tired ? "目が疲れた"
+            : vrState.Turn == DarumaTurnController.TurnState.Grace ? "振り向いた！" : "見張り中";
         int ammo = Mathf.Min(vrState.Ammo, attack.maxAmmo);
         string ammoText = attack.UsesAmmo ? $"　弾 {new string('●', ammo)}{new string('○', attack.maxAmmo - ammo)}" : "";
         return $"だるま: {turn}{ammoText}　　{delay}";

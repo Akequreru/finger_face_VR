@@ -3,6 +3,7 @@ using UnityEngine;
 
 /// <summary>
 /// 視界中央の照準「＋」と、撃てるようになるまでの円ゲージを表示する。撃てるようになると「＋」がオレンジになる。
+/// 強化弾が貯まり始めると外側にもう1つの円ゲージが出て、撃てるようになると「＋」が強化弾の色（VRAttackController.powerColor）になる。
 /// 頭（カメラ）の子にメッシュを作って描くので、VRでもずれずに追従する。
 /// </summary>
 public class GazeReticle : MonoBehaviour
@@ -29,6 +30,8 @@ public class GazeReticle : MonoBehaviour
     public float lineThickness = 0.003f;
     [Tooltip("撃てるようになるまでのゲージの半径")]
     public float gaugeRadius = 0.025f;
+    [Tooltip("強化弾のゲージの半径")]
+    public float powerGaugeRadius = 0.034f;
 
     [Header("狙える範囲の表示（調整用）")]
     public bool showAimRange = true;
@@ -61,9 +64,11 @@ public class GazeReticle : MonoBehaviour
         UpdateDepth();
 
         bool ready = attack != null && attack.IsReady; // トリガーを引けば撃てる
+        bool powerReady = attack != null && attack.IsPowerReady;
         bool cooling = attack != null && (attack.IsCoolingDown || !attack.HasAmmo); // 弾切れも灰色
         float progress = attack != null ? attack.ChargeProgress : 0f;
-        Color crossColor = cooling ? cooldownColor : ready ? aimedColor : idleColor;
+        float power = attack != null ? attack.PowerProgress : 0f;
+        Color crossColor = cooling ? cooldownColor : powerReady ? attack.powerColor : ready ? aimedColor : idleColor;
 
         _v.Clear(); _c.Clear(); _t.Clear();
 
@@ -81,6 +86,8 @@ public class GazeReticle : MonoBehaviour
         // 撃てるようになるまでのゲージ
         if (progress > 0f)
             VRHudUtil.AddArc(_v, _c, _t, gaugeRadius, lineThickness * 1.5f, progress, 48, gaugeColor);
+        if (power > 0f)
+            VRHudUtil.AddArc(_v, _c, _t, powerGaugeRadius, lineThickness * 1.5f, power, 48, attack.powerColor);
 
         VRHudUtil.Apply(_mesh, _v, _c, _t);
     }

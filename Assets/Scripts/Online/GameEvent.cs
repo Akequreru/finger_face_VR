@@ -25,7 +25,7 @@ public enum GameEventType : byte
     // ここからはガンファイト。後から足したので、頼むものと決めたものが混ざっている
     /// <summary>撃った弾が相手に当たった。Idは撃った人、Valueはダメージ。</summary>
     DuelHit,
-    /// <summary>撃った弾が遮蔽物に当たった。Valueは遮蔽物の番号、Positionは当たった所。ホストが全員に回す。だるまさんがころんだでは、だるまの弾(Idはだるま)。</summary>
+    /// <summary>撃った弾が遮蔽物に当たった。Valueは遮蔽物の番号、Positionは当たった所。ホストが全員に回す。だるまさんがころんだでは、だるまの弾(Idはだるま。1発で壊す強化弾は、壊れるまでの数だけ送る)。</summary>
     CoverHit,
     /// <summary>もう一度遊びたい。</summary>
     Again,
@@ -33,7 +33,10 @@ public enum GameEventType : byte
     Damaged,
 
     // ここからは、だるまさんがころんだに後から足したもの
-    /// <summary>だるまが撃った。Positionから、Directionの向きへ。ホストが全員に回す。見た目だけで、当たったかはVRShotで知らせる。</summary>
+    /// <summary>
+    /// だるまが撃った。Positionから、Directionの向きへ。ホストが全員に回す。見た目だけで、当たったかはVRShotで知らせる。
+    /// Valueは、0なら通常弾。それ以外は強化弾で、追いかける人のID+1(分からなければ255)。
+    /// </summary>
     VRFired,
 }
 

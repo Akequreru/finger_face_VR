@@ -5,6 +5,7 @@ using UnityEngine;
 /// <summary>
 /// VRが撃つ弾。撃った瞬間に狙った位置へ、まっすぐ飛ぶ（相手を追いかけない）。
 /// 遠くで横に動いている相手は、届くまでの間に動くので外れる。近いと早く届くので、ほぼ当たる。
+/// ・強化弾（Homing）は、相手を追いかける。曲がれる速さに限りがあり、相手を見失うか通り過ぎると、まっすぐ飛ぶ
 /// ・手側のキャラ（VRTarget）に当たったかは、体を縦の線とみなし、弾の通り道との距離で決める。
 ///   オンラインでは、ほかの端末のキャラに当たり判定（Collider）が付いていないため
 /// ・遮蔽物や地面など、ほかの物には当たり判定で止まる
@@ -15,6 +16,8 @@ public class VRBullet : MonoBehaviour
 {
     Vector3 direction;
     float speed, radius, range, traveled;
+    Func<Vector3?> homing; // 追いかける所。nullを返したら見失う
+    float turnRate;
     Action<VRTarget, Collider, Vector3> impacted;
     bool harmless;
     readonly HashSet<Collider> ignored = new HashSet<Collider>();
@@ -65,6 +68,17 @@ public class VRBullet : MonoBehaviour
             ignored.Add(c);
     }
 
+    /// <summary>
+    /// target が返す所を追いかける（強化弾）。曲がれるのは毎秒 turnRate 度まで。
+    /// target が null を返す（相手がやられた・隠れきった）か、相手を通り過ぎたら、追うのをやめてまっすぐ飛ぶ。
+    /// </summary>
+    public VRBullet Homing(Func<Vector3?> target, float turnRate)
+    {
+        homing = target;
+        this.turnRate = turnRate;
+        return this;
+    }
+
     void Update()
     {
         float step = Mathf.Min(speed * Time.deltaTime, range - traveled);
@@ -73,6 +87,7 @@ public class VRBullet : MonoBehaviour
             if (traveled >= range) Finish(null, null);
             return; // 時間が止まっている(勝敗が決まった後など)
         }
+        Steer();
 
         Vector3 from = transform.position;
         float nearest = step;
@@ -104,6 +119,21 @@ public class VRBullet : MonoBehaviour
         transform.position = from + direction * nearest;
         traveled += nearest;
         if (struck != null || blocker != null || traveled >= range) Finish(struck, blocker);
+    }
+
+    void Steer()
+    {
+        if (homing == null) return;
+        Vector3? point = homing();
+        Vector3 desired = point.HasValue ? point.Value - transform.position : Vector3.zero;
+        // 見失った、または通り過ぎた（相手が後ろにいる）ら、もう追わない
+        if (!point.HasValue || Vector3.Dot(desired, direction) <= 0f)
+        {
+            homing = null;
+            return;
+        }
+        direction = Vector3.RotateTowards(direction, desired.normalized, turnRate * Mathf.Deg2Rad * Time.deltaTime, 0f);
+        transform.rotation = Quaternion.LookRotation(direction);
     }
 
     bool PassesThrough(Collider collider) =>

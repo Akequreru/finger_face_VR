@@ -4,7 +4,9 @@ using UnityEngine;
 /// <summary>
 /// だるまさんがころんだ用のHUD。
 /// ・視界の下：残りの弾（■）と、背中を向けている間は次の1発までのバー
-/// ・見張りの円：猶予中は黄色（残り時間で減っていく）、見張り中は赤。誰かがバレると一瞬光る
+/// ・その下：見張りの持ち時間のバー。使い切ると灰色になる（目が疲れて、手側がほとんど見えない）
+/// 見張りの円は出さない。バレるかは人ごとに視界に入ったときに決まるので、猶予の残り時間を1つの円では示せないため。
+/// バレた人は、矢印で示す（OffscreenTargetIndicator）
 /// </summary>
 public class DarumaHud : MonoBehaviour
 {
@@ -23,10 +25,10 @@ public class DarumaHud : MonoBehaviour
     public Color ammoColor = new Color(1f, 0.6f, 0.1f, 1f);
     public Color emptyAmmoColor = new Color(1f, 1f, 1f, 0.2f);
     public Color chargeColor = new Color(0.4f, 0.8f, 1f, 0.9f);
-    public Color graceColor = new Color(1f, 0.9f, 0.2f, 0.8f);
-    public Color watchColor = new Color(1f, 0.2f, 0.2f, 0.35f);
-    public Color spotFlashColor = new Color(1f, 1f, 1f, 0.9f);
-    public float spotFlashTime = 0.25f;
+    [Tooltip("見張りの持ち時間のバーの色")]
+    public Color watchColor = new Color(1f, 0.9f, 0.3f, 0.8f);
+    [Tooltip("持ち時間を使い切って、目が疲れている間の色")]
+    public Color tiredColor = new Color(0.55f, 0.55f, 0.55f, 0.8f);
 
     Transform _hud;
     Mesh _mesh;
@@ -48,22 +50,6 @@ public class DarumaHud : MonoBehaviour
 
         bool turnActive = turn != null && turn.isActiveAndEnabled;
 
-        // 見張りの円
-        if (turnActive && turn.IsFacingField)
-        {
-            float r = Mathf.Tan(turn.spotAngle * Mathf.Deg2Rad) * distance;
-            if (turn.State == DarumaTurnController.TurnState.Grace)
-            {
-                VRHudUtil.AddArc(_v, _c, _t, r, lineThickness, turn.GraceRemaining01, 96, graceColor);
-            }
-            else
-            {
-                bool flash = Time.time - turn.LastRevealTime < spotFlashTime;
-                VRHudUtil.AddArc(_v, _c, _t, r, flash ? lineThickness * 3f : lineThickness, 1f, 96,
-                    flash ? spotFlashColor : watchColor);
-            }
-        }
-
         // 残りの弾
         if (attack != null && attack.UsesAmmo)
         {
@@ -83,6 +69,23 @@ public class DarumaHud : MonoBehaviour
                 float y = ammoY - pipSize;
                 if (fill > 0f)
                     VRHudUtil.AddQuad(_v, _c, _t, new Vector2(-barWidth * 0.5f + fill * 0.5f, y), new Vector2(fill, lineThickness), chargeColor);
+            }
+
+            // 見張りの持ち時間のバー。満タンで背中を向けている間は出さない
+            if (turnActive && turn.watchAllowance > 0f && (turn.IsFacingField || turn.WatchTimeLeft01 < 1f))
+            {
+                float barWidth = width + pipSize;
+                float y = ammoY - pipSize * 1.6f;
+                float left = turn.WatchTimeLeft01;
+                if (left > 0f)
+                {
+                    float fill = barWidth * left;
+                    VRHudUtil.AddQuad(_v, _c, _t, new Vector2(-barWidth * 0.5f + fill * 0.5f, y), new Vector2(fill, lineThickness), watchColor);
+                }
+                else if (turn.IsTired)
+                {
+                    VRHudUtil.AddQuad(_v, _c, _t, new Vector2(0f, y), new Vector2(barWidth, lineThickness), tiredColor);
+                }
             }
         }
 

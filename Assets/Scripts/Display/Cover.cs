@@ -17,7 +17,32 @@ public class Cover : MonoBehaviour
     /// <summary>弾で壊れるか。</summary>
     public bool IsBreakable => durability > 0;
 
-    /// <summary>pointに弾が1発当たった。耐久がなくなると壊れて消え、裏に隠れていたキャラはよろける。</summary>
+    /// <summary>あと何発で壊れるか。壊れない・もう壊れたときは0。</summary>
+    public int Remaining => IsBreakable && gameObject.activeSelf ? durability - damage : 0;
+
+    /// <summary>隠れきったキャラ(足元がfeet)の前にある遮蔽物の、そのキャラの前の部分。なければaimをそのまま返す。だるまの強化弾が向かう所。</summary>
+    public static Vector3 InFrontOf(Vector3 feet, Vector3 aim)
+    {
+        Cover nearest = null;
+        float best = ConcealReach;
+        foreach (var cover in FindObjectsByType<Cover>()) // 壊れた遮蔽物(非アクティブ)は入らない
+        {
+            float distance = Vector3.Distance(cover.Bounds.ClosestPoint(feet), feet);
+            if (distance > best) continue;
+            nearest = cover;
+            best = distance;
+        }
+        if (nearest == null) return aim;
+        var bounds = nearest.Bounds;
+        var point = bounds.ClosestPoint(feet);
+        point.y = bounds.center.y;
+        return point;
+    }
+
+    /// <summary>この距離(m)以内の遮蔽物の裏で、隠れきれる(DisplayCharacter.IsConcealed)。</summary>
+    public const float ConcealReach = 2.5f;
+
+    /// <summary>pointに弾が1発当たった。耐久がなくなると壊れて消え、前にいたキャラはよろける(ガンファイトは隠れていたキャラだけ、だるまさんがころんだは全員)。</summary>
     public void TakeHit(Vector3 point)
     {
         if (durability <= 0 || !gameObject.activeSelf) return; // 壊れた後に届いた知らせは無視する
@@ -29,7 +54,7 @@ public class Cover : MonoBehaviour
             return;
         }
         foreach (var character in FindObjectsByType<DisplayCharacter>())
-            if (character.IsHidingBehind(this)) character.Stagger();
+            if (character.IsStaggeredBy(this)) character.Stagger();
         ClearCracks();
         gameObject.SetActive(false);
     }

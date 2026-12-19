@@ -64,6 +64,22 @@ public class VRTarget : MonoBehaviour
     /// <summary>グー（隠れる動作）を出しているか。手側のキャラか、通信で届いた状態が毎コマ入れる</summary>
     public bool IsHiding { get; set; }
 
+    /// <summary>遮蔽物の裏で隠れきっているか（このときは無効になり、狙えず弾も当たらない）。手側のキャラか、通信で届いた状態が毎コマ入れる</summary>
+    public bool IsConcealed { get; set; }
+
+    /// <summary>VRの目が疲れて、VRの画面に映らず狙えないか。弾は当たる（隠れているのではなく、見えていないだけ）。VRの画面を出す端末で毎コマ入れる</summary>
+    public bool IsUnseen { get; set; }
+
+    /// <summary>撃ってから、目が疲れたVRにも見えている秒数</summary>
+    public const float ShotVisibleSeconds = 3f;
+
+    /// <summary>
+    /// 目が疲れたVRにも見えるか。遮蔽物を壊されて隠れきれない間（exposed）か、
+    /// グーを出さずに、撃った直後か照準でとらえられている間（狙っている途中で消えないように）
+    /// </summary>
+    public bool IsSeenWhileTired(bool exposed) =>
+        exposed || (!IsHiding && (IsAimed || Time.time - LastActionTime < ShotVisibleSeconds));
+
     /// <summary>バレているか。VRが背中を向けるまで続く。倒されたら消える</summary>
     public bool IsRevealed { get; private set; }
 
@@ -228,6 +244,7 @@ public class VRTarget : MonoBehaviour
     /// <summary>
     /// バレた・バレなくなった。DarumaTurnControllerと、手側では通信で届いた状態から呼ばれる。
     /// この端末がVRのとき（DarumaTurnControllerが動いているとき）は、VRの画面にだけ壁越しに映す。
+    /// 視界の外にいるときは、方向が矢印で出る（OffscreenTargetIndicator）。
     /// 当たり判定は変わらない。隠れきっている間は、バレていても狙えず、弾も当たらない
     /// </summary>
     public void SetRevealed(bool revealed)
@@ -244,7 +261,8 @@ public class VRTarget : MonoBehaviour
     }
 
     // 体の形をそのまま写し、壁があっても手前に描く。VR専用のレイヤーなので、手側の画面には映らない。
-    // 色を変えるRendererごとに子として作るので、しゃがむと一緒に低くなる
+    // 色を変えるRendererごとに子として作るので、しゃがむと一緒に低くなる。
+    // 体を隠すとき(隠れきった・目が疲れた)に切り替えるRendererには入らないので、壁の裏でも映る
     void ShowSilhouette(bool shown)
     {
         if (shown && _silhouette.Count == 0) BuildSilhouette();

@@ -6,9 +6,8 @@ using UnityEngine;
 /// 視界中央から aimAngle 度以内にいて、壁に遮られていない VRTarget のうち
 /// 一番中央に近いものを CurrentTarget にする。
 /// 角度で判定するので、遠くの小さい相手でも狙いやすさが変わらない。
-/// 狙える相手がいなければ、遮蔽物を CurrentCover にする（壊すため）。
-/// ・バレた人が裏に隠れきっている遮蔽物は、紫の姿か、その遮蔽物の真ん中を見れば狙える
-/// ・どの遮蔽物も、視線がその形を通れば狙える。裏に誰が隠れているかでは変えない（狙えるかどうかで居場所が分からないように）
+/// 狙える相手がいなければ、視線がその形を通っている遮蔽物を CurrentCover にする（壊すため）。
+/// 裏に誰が隠れているかでは変えない（狙えるかどうかで居場所が分からないように）
 /// </summary>
 public class GazeAimer : MonoBehaviour
 {
@@ -31,9 +30,6 @@ public class GazeAimer : MonoBehaviour
 
     [Tooltip("視線を遮るものとして扱うレイヤー")]
     public LayerMask obstacleMask = ~0;
-
-    [Tooltip("バレた人から、この距離（m）以内にある遮蔽物を、その人が隠れている遮蔽物とみなす")]
-    public float coverReach = 2.5f;
 
     [Tooltip("遮蔽物は、視線がその形からこの角度（度）以内を通れば狙える。遠くの小さな遮蔽物も、頭の細かい揺れで外れないように")]
     [Range(0f, 5f)]
@@ -85,6 +81,7 @@ public class GazeAimer : MonoBehaviour
         for (int i = 0; i < targets.Count; i++)
         {
             var t = targets[i];
+            if (t.IsUnseen) continue; // 目が疲れて見えていない
             Vector3 to = t.AimPosition - origin;
             float dist = to.magnitude;
             if (dist < 0.001f || dist > maxDistance) continue;
@@ -107,8 +104,7 @@ public class GazeAimer : MonoBehaviour
         // 狙える相手がいなければ遮蔽物。今狙っている遮蔽物は、少し広い範囲を出るまでそのまま
         _covers = FindObjectsByType<Cover>(); // 壊れた遮蔽物（非アクティブ）は入らない
         if (IsCoverAimable(CurrentCover, origin, forward, keepAngleMultiplier)) return;
-        CurrentCover = FindShieldingCover(origin, forward);
-        if (CurrentCover == null) CurrentCover = FindGazedCover(origin, forward);
+        CurrentCover = FindGazedCover(origin, forward);
     }
 
     Cover[] _covers = Array.Empty<Cover>();
@@ -141,67 +137,9 @@ public class GazeAimer : MonoBehaviour
 
     static bool IsBreakable(Cover cover) => cover != null && cover.isActiveAndEnabled && cover.IsBreakable;
 
-    /// <summary>バレた人が裏に隠れきっている遮蔽物のうち、視界の中央に一番近いもの</summary>
-    Cover FindShieldingCover(Vector3 origin, Vector3 forward)
-    {
-        var turn = DarumaTurnController.Current;
-        if (turn == null) return null;
-
-        Cover best = null;
-        float bestAngle = aimAngle;
-        foreach (var t in turn.Revealed)
-        {
-            // 隠れていない人は、その人自身を狙う
-            if (t == null || !t.IsRevealed || t.isActiveAndEnabled) continue;
-            var cover = CoverOf(t);
-            if (!IsBreakable(cover)) continue;
-            float angle = CoverAngle(cover, t, origin, forward);
-            if (angle > bestAngle || !CanSeeCover(origin, cover)) continue;
-            best = cover;
-            bestAngle = angle;
-        }
-        return best;
-    }
-
-    /// <summary>今狙っている遮蔽物を、まだ狙えるか。範囲は、狙い始めるときの keep 倍まで広げる</summary>
-    bool IsCoverAimable(Cover cover, Vector3 origin, Vector3 forward, float keep)
-    {
-        if (!IsBreakable(cover)) return false;
-        if (IsGazed(cover, origin, forward, coverMargin * keep, out _)) return CanSeeCover(origin, cover);
-
-        var turn = DarumaTurnController.Current;
-        if (turn == null) return false;
-        foreach (var t in turn.Revealed)
-        {
-            if (t == null || !t.IsRevealed || t.isActiveAndEnabled || CoverOf(t) != cover) continue;
-            if (CoverAngle(cover, t, origin, forward) <= aimAngle * keep && CanSeeCover(origin, cover)) return true;
-        }
-        return false;
-    }
-
-    /// <summary>相手が隠れている遮蔽物。壊れた遮蔽物は数えない</summary>
-    Cover CoverOf(VRTarget t)
-    {
-        Cover nearest = null;
-        float nearestDistance = coverReach;
-        foreach (var cover in _covers)
-        {
-            if (cover == null) continue;
-            float distance = Vector3.Distance(cover.Bounds.ClosestPoint(t.transform.position), t.transform.position);
-            if (distance > nearestDistance) continue;
-            nearest = cover;
-            nearestDistance = distance;
-        }
-        return nearest;
-    }
-
-    /// <summary>視界の中央から、遮蔽物の真ん中か、裏にいる人の姿までの、近い方の角度</summary>
-    float CoverAngle(Cover cover, VRTarget hidden, Vector3 origin, Vector3 forward)
-    {
-        Vector3 center = cover.Bounds.center;
-        if (Vector3.Distance(origin, center) > maxDistance) return float.MaxValue;
-        return Mathf.Min(Vector3.Angle(forward, center - origin), Vector3.Angle(forward, hidden.AimPosition - origin));
-    }
+    /// <summary>今狙っている遮蔽物を、まだ狙えるか。視線の余裕を、狙い始めるときの keep 倍まで広げる</summary>
+    bool IsCoverAimable(Cover cover, Vector3 origin, Vector3 forward, float keep) =>
+        IsBreakable(cover) && IsGazed(cover, origin, forward, coverMargin * keep, out _) && CanSeeCover(origin, cover);
 
     /// <summary>
     /// 頭から遮蔽物の真ん中まで、手前にほかの物がないか（弾がその遮蔽物に届くか）。
@@ -222,7 +160,7 @@ public class GazeAimer : MonoBehaviour
 
     bool IsStillAimable(VRTarget t, Vector3 origin, Vector3 forward, float maxAngle)
     {
-        if (t == null || !t.isActiveAndEnabled) return false;
+        if (t == null || !t.isActiveAndEnabled || t.IsUnseen) return false;
 
         Vector3 to = t.AimPosition - origin;
         float dist = to.magnitude;
