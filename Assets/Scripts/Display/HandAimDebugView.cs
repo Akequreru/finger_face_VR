@@ -34,7 +34,9 @@ public class HandAimDebugView : MonoBehaviour
         receiver = GetComponent<HandAimReceiver>();
         screen = GetComponent<PlayerScreen>();
         spawn = GetComponent<DisplaySpawn>();
+        character = GetComponent<DisplayCharacter>();
     }
+    DisplayCharacter character; // 遮蔽物を壊されて動けない間は、照準を灰色にする(だるまさんがころんだのみ)
 
     /// <summary>試合前に出撃位置を選んでいるところか。このときはボタンを大きく出す(急がなくてよいので)。</summary>
     bool BeforeMatch => spawn != null && spawn.IsSelecting && !spawn.HasTimeLimit;
@@ -78,7 +80,7 @@ public class HandAimDebugView : MonoBehaviour
     {
         float h = area.height;
         if (BeforeMatch) return new Rect((area.width - h * 0.6f) / 2f, h * 0.15f, h * 0.6f, h * 0.1f);
-        return new Rect(area.width - h * 0.21f, h * 0.01f, h * 0.2f, h * 0.06f);
+        return new Rect(area.width - h * 0.215f, h * 0.015f, h * 0.2f, h * 0.05f); // 左上のメニューと同じ高さと上のすき間
     }
 
     // キーやマウスに手が届かなくても始められるように、狙い続けるだけでも始める
@@ -98,7 +100,7 @@ public class HandAimDebugView : MonoBehaviour
 
     void OnGUI()
     {
-        if (ConfigMenu.IsOpen) return;
+        if (ConfigMenu.IsOpen || MatchJudge.HidesOverlays) return; // 勝敗の演出は画面全体で出す(照準はMatchJudgeが描く)
         GUI.depth = receiver.IsCalibrating ? -8 : 0; // キャリブレーション中は、体力などの表示より手前
         area = PlayerScreen.AreaOf(screen);
         GUI.BeginGroup(area);
@@ -125,23 +127,20 @@ public class HandAimDebugView : MonoBehaviour
         DrawButton();
         // ダルマの結果の画面では、MatchJudgeが画面全体に照準を描く
         if (receiver.HasHand && !receiver.IsCommandMode && !receiver.IsHideMode && !MatchJudge.IsShowingResult)
-            DrawReticle(area.size, receiver.Aim);
+            DrawReticle(area.size, receiver.Aim,
+                character != null && !character.IsDuel && character.IsStaggered ? HandHudSettings.Current.staggerReticle : (Color?)null);
     }
 
     void DrawButton()
     {
         var button = ButtonArea(area);
         int key = screen != null ? screen.Index + 1 : 1;
-        var style = ShotMenu.ButtonStyle(BeforeMatch ? 0.03f : 0.022f, buttonHeld > 0f);
-        string text = BeforeMatch ? $"照準を合わせる[{key}]\n<size={Mathf.RoundToInt(style.fontSize * 0.6f)}>ずれていたら、撃つか2秒狙う</size>"
-            : $"照準合わせ[{key}]";
-        style.richText = true;
-        if (GUI.Button(button, text, style)) receiver.StartCalibration();
-        if (buttonHeld <= 0f) return;
-        // 狙い続けている間、下から黄色のバーが伸びる
-        float height = button.height * 0.2f;
-        Fill(new Rect(button.x, button.yMax - height, button.width * buttonHeld / ButtonHoldSeconds, height),
-            Vector2.zero, Color.yellow);
+        float font = Screen.height * (BeforeMatch ? 0.03f : 0.022f);
+        string text = BeforeMatch ? $"照準を合わせる <size={Mathf.RoundToInt(font * 0.75f)}>{key}</size>\n<size={Mathf.RoundToInt(font * 0.6f)}>ずれていたら、撃つか2秒狙う</size>"
+            : $"照準合わせ <size={Mathf.RoundToInt(font * 0.75f)}>{key}</size>";
+        // 試合中のHUDと同じ見た目。狙い続けている間、下に黄色のバーが伸びる
+        if (HandHud.Button(button, text, buttonHeld > 0f, buttonHeld / ButtonHoldSeconds, font, HandHudSettings.Current))
+            receiver.StartCalibration();
     }
 
     /// <summary>
@@ -188,8 +187,10 @@ public class HandAimDebugView : MonoBehaviour
             ScaleMode.StretchToFill, true, 0f, color, width, radius);
 
     /// <summary>中心を空けた＋に四角を重ね、真ん中に点を打つ。薄い黒のふちで、明るい背景でも見えるようにする。</summary>
-    public static void DrawReticle(Vector2 size, Vector2 viewport)
+    /// <param name="color">照準の色。nullならふだんの色</param>
+    public static void DrawReticle(Vector2 size, Vector2 viewport, Color? color = null)
     {
+        var main = color ?? ReticleColor;
         var center = new Vector2(viewport.x * size.x, (1f - viewport.y) * size.y);
         float halfWidth = size.y * ReticleSize * Config.ReticleSize.Rate / 2;    // 横線の端まで
         float halfHeight = halfWidth * 0.68f;               // 縦線の端まで
@@ -208,11 +209,11 @@ public class HandAimDebugView : MonoBehaviour
         float dot = Mathf.Max(4f, line * 2.5f);
         var dotRect = new Rect(-dot / 2, -dot / 2, dot, dot);
 
-        var edge = new Color(0f, 0f, 0f, ReticleColor.a * 0.5f);
+        var edge = new Color(0f, 0f, 0f, main.a * 0.5f);
         foreach (var part in parts) Fill(Grow(part, 1f), center, edge);
         Fill(Grow(dotRect, 1f), center, edge, round: true);
-        foreach (var part in parts) Fill(part, center, ReticleColor);
-        Fill(dotRect, center, ReticleColor, round: true);
+        foreach (var part in parts) Fill(part, center, main);
+        Fill(dotRect, center, main, round: true);
     }
 
     /// <summary>水平か垂直の線を表す四角形。</summary>

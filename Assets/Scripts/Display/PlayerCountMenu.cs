@@ -103,7 +103,7 @@ public class PlayerCountMenu : MonoBehaviour
         if (ConfigMenu.IsOpen) return;
         if (count != 0)
         {
-            DrawDividers();
+            if (!MatchJudge.HidesOverlays) DrawDividers(); // 勝敗の演出は、2人プレイでも画面全体で1つ
             return;
         }
         if (online) return;

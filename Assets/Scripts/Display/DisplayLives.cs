@@ -15,10 +15,13 @@ public class DisplayLives : MonoBehaviour
     public int MaxLives => maxLives;
     public int Lives { get; private set; }
     public bool IsEliminated => Lives <= 0;
+    /// <summary>脱落した時刻(Time.unscaledTime)。最後に脱落した人を勝敗の演出で映すのに使う。</summary>
+    public float EliminatedTime { get; private set; } = float.NegativeInfinity;
 
     DisplayCharacter character;
     DisplaySpawn spawn;
     PlayerScreen screen;
+    HandHud hud; // だるまのときは、残機をHUDが人型で出す
     float hitTime = float.NegativeInfinity;
 
     void Awake()
@@ -26,6 +29,8 @@ public class DisplayLives : MonoBehaviour
         character = GetComponent<DisplayCharacter>();
         spawn = GetComponent<DisplaySpawn>();
         screen = GetComponent<PlayerScreen>();
+        hud = GetComponent<HandHud>();
+        if (hud == null) hud = gameObject.AddComponent<HandHud>();
         Lives = maxLives;
     }
 
@@ -42,7 +47,11 @@ public class DisplayLives : MonoBehaviour
     {
         Lives = lives;
         hitTime = Time.time;
-        if (IsEliminated) spawn.ShowEliminated();
+        if (IsEliminated)
+        {
+            EliminatedTime = Time.unscaledTime;
+            spawn.ShowEliminated();
+        }
         else spawn.BeginRespawn();
     }
 
@@ -56,6 +65,7 @@ public class DisplayLives : MonoBehaviour
 
     void OnGUI()
     {
+        if (MatchJudge.HidesOverlays) return; // 勝敗の演出は画面全体で出す
         var area = PlayerScreen.AreaOf(screen);
         GUI.BeginGroup(area);
         Draw(area.size);
@@ -71,9 +81,12 @@ public class DisplayLives : MonoBehaviour
             fontStyle = FontStyle.Bold,
         };
         style.normal.textColor = Color.white;
-        var icons = new string('●', Lives) + new string('○', maxLives - Lives);
-        GUI.Label(new Rect(size.y * 0.03f, size.y * 0.89f, size.x, size.y * 0.08f),
-            $"残機 {icons}", style);
+        if (!hud.enabled)
+        {
+            var icons = new string('●', Lives) + new string('○', maxLives - Lives);
+            GUI.Label(new Rect(size.y * 0.03f, size.y * 0.89f, size.x, size.y * 0.08f),
+                $"残機 {icons}", style);
+        }
 
         float left = 1f - (Time.time - hitTime) / hitMessageSeconds;
         if (left <= 0f) return;

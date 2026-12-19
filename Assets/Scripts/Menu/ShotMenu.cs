@@ -35,6 +35,14 @@ public class ShotMenu
         if (GUI.Button(OnScreen(area), text, style)) chosen = action;
     }
 
+    /// <summary>試合中の画面のHUDと同じ見た目のボタン(HandHud.Button)。</summary>
+    public void HudButton(Rect area, string text, Action action, float fontSize)
+    {
+        buttons.Add((area, action));
+        bool aimed = aim.HasValue && area.Contains(aim.Value);
+        if (HandHud.Button(OnScreen(area), text, aimed, 0f, Screen.height * fontSize, HandHudSettings.Current)) chosen = action;
+    }
+
     /// <summary>pointのボタンを選ぶ。ボタンがなければfalse。</summary>
     public bool Fire(Vector2 point)
     {

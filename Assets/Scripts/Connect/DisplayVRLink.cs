@@ -10,6 +10,7 @@ using UnityEngine;
 /// ・場に出ていない間は、VRから狙えない
 /// ・遮蔽物の裏に隠れている間は、VRの画面に体が映らず、狙うことも見つけることもできない(手の側どうしは見える)
 /// ・だるまの目が疲れている間も、VRの画面に体が映らず狙えない。ただし弾は当たる。撃った直後などは見える(VRTarget.IsSeenWhileTired)
+/// ・手側の画面の端の色(HandHud)のために、見られているか(Sight)を決める
 /// </summary>
 [RequireComponent(typeof(VRTarget), typeof(DisplayCharacter), typeof(DisplayLives))]
 public class DisplayVRLink : MonoBehaviour
@@ -24,6 +25,30 @@ public class DisplayVRLink : MonoBehaviour
     bool hiddenFromVR; // VRの画面に映さないレイヤーにしているか
     DarumaTurnController turn; // オンラインでVRがほかの端末のときは無効で、届いた向きと状態が入る
     float seenSince = -1f;     // だるまの視界に入った時刻。入っていなければ -1
+
+    public enum Sight
+    {
+        None,
+        /// <summary>目が開いただるまの視界に入っている。まだバレていない(猶予中か、グーを出している)</summary>
+        Watched,
+        /// <summary>だるまから見えてしまう。バレた・遮蔽物を壊された・目が疲れただるまに撃ったのを見られた</summary>
+        Seen,
+    }
+
+    /// <summary>だるまに見られているか。手側の画面の端の色に使う。</summary>
+    public Sight State { get; private set; }
+    /// <summary>Watchedのとき、バレるまでの猶予のうち、過ぎた割合(0〜1)。</summary>
+    public float WatchProgress { get; private set; }
+    /// <summary>グーを出して、見逃してもらえる状態か。</summary>
+    public bool IsHiding => character.IsHidingFromVR;
+    /// <summary>Seenのとき、見えてしまう時間の残りの割合(0〜1)。バレているときは1(いつまでか、この端末では分からない)。</summary>
+    public float SeenLeft { get; private set; }
+    /// <summary>グーを出せば助かるか。画面の真ん中にグーのマークを出す。</summary>
+    public bool NeedsHide { get; private set; }
+
+    /// <summary>目が疲れただるまに、撃ったのを見られている(グーを出すと消える)。</summary>
+    bool IsShotSeen => turn != null && turn.IsFacingField && turn.IsTired && !character.IsHidingFromVR
+        && Time.time - target.LastActionTime < VRTarget.ShotVisibleSeconds;
 
     void Awake()
     {
@@ -66,18 +91,34 @@ public class DisplayVRLink : MonoBehaviour
         bool seen = character.IsAlive && IsSeen;
         if (!seen) seenSince = -1f;
         else if (seenSince < 0f) seenSince = Time.time;
+
+        WatchProgress = seen && turn.graceTime > 0f ? Mathf.Clamp01((Time.time - seenSince) / turn.graceTime) : 0f;
+        if (!character.IsAlive || MatchJudge.IsOver) State = Sight.None;
+        else if (target.IsRevealed || character.IsExposed || IsShotSeen) State = Sight.Seen;
+        else State = seen ? Sight.Watched : Sight.None;
+
+        float left = target.IsRevealed ? 1f : 0f;
+        if (character.IsExposed) left = Mathf.Max(left, character.ExposedLeft / character.ExposedSeconds);
+        if (IsShotSeen) left = Mathf.Max(left, 1f - (Time.time - target.LastActionTime) / VRTarget.ShotVisibleSeconds);
+        SeenLeft = left;
+        // 壊された後は、グーを出しても隠れきれないので出さない。閉じた傘の裏でグーを出しているときも出さない(端の赤で分かる)
+        NeedsHide = State != Sight.None && !character.IsHiding && !character.IsStaggered && !character.IsExposed
+            && (State == Sight.Watched || target.IsRevealed || IsShotSeen);
     }
 
     void OnGUI()
     {
-        if (!character.IsAlive || MatchJudge.IsOver) return;
+        if (!character.IsAlive || MatchJudge.IsOver || !HandHudSettings.Current.showText) return;
         string text;
         Color color;
         if (target.IsRevealed) (text, color) = ("バレた！ だるまに壁越しに見えている", new Color(0.5f, 0.1f, 0.7f, 0.6f));
+        else if (character.IsExposed) (text, color) = ($"遮蔽物を壊された！ あと{character.ExposedLeft:0.0}秒 だるまから丸見え", new Color(0.7f, 0.05f, 0.05f, 0.6f));
+        else if (IsShotSeen) (text, color) = ("撃ったのを見られている　グーで消える", new Color(0.7f, 0.05f, 0.05f, 0.6f));
         else if (seenSince >= 0f) (text, color) = (SeenText(), new Color(0.85f, 0.4f, 0.05f, 0.6f));
         else return;
         var area = PlayerScreen.AreaOf(screen);
-        var box = new Rect(area.x + area.width * 0.2f, area.height * 0.15f, area.width * 0.6f, area.height * 0.08f);
+        // 上の真ん中にはHUD(体力・だるまのアイコン・弾)があるので、その下に出す
+        var box = new Rect(area.x + area.width * 0.2f, area.height * 0.30f, area.width * 0.6f, area.height * 0.08f);
         GUI.DrawTexture(box, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, color, 0f, 0f);
         var style = new GUIStyle(GUI.skin.label)
         {
