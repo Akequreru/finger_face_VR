@@ -35,7 +35,13 @@ public class OnlineTestMenu : MonoBehaviour
         finder = new LanFinder();
     }
 
-    void Update() => finder.Poll();
+    void Update()
+    {
+        // 再生中にスクリプトを直すと、読み込み直しでfinderが消える(保存されない型なので)。
+        // そのままだと毎コマ例外になってログがあふれるので、作り直す
+        finder ??= new LanFinder();
+        finder.Poll();
+    }
 
     void OnDestroy() => finder?.Dispose();
 
@@ -132,7 +138,7 @@ public class OnlineTestMenu : MonoBehaviour
         GUILayout.Space(15);
         GUILayout.Label("同じWi-Fiから: ホストのアドレス");
         address = GUILayout.TextField(address, GUILayout.Height(30));
-        foreach (var room in finder.Rooms)
+        foreach (var room in finder?.Rooms ?? Enumerable.Empty<LanRoom>()) // 読み込み直しの直後は、Updateで作り直すまでない
             if (GUILayout.Button($"見つかった部屋: {room.Name} ({room.Address}){(room.Mode == OnlineMode.Gunfight ? " ガンファイト" : "")}",
                 GUILayout.Height(25))) address = room.Address;
         GUILayout.Label("わざと足す往復の遅れ(ミリ秒)");

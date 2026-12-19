@@ -3,6 +3,7 @@ using UnityEngine;
 /// <summary>
 /// 手の側から見える、VRプレイヤーの仮の姿。VRの頭と同じ方を向くので、振り向いたのが分かる。
 /// 見張りの持ち時間を使い切って目が疲れている間は、光っている顔を暗くする(今は見えていない、という合図)。
+/// HPが減ると、だるま落としの段が抜けて低くなる(DarumaStack。ステージに段があるときだけ)。
 /// だるまを倒したときは、Toppleでその場でポテっと後ろに倒れる(勝敗の演出。時間を止めていても動く)。
 /// </summary>
 public class VRFigure : MonoBehaviour
@@ -18,6 +19,12 @@ public class VRFigure : MonoBehaviour
     Renderer face;
     MaterialPropertyBlock block;
     bool shownTired;
+
+    void Awake()
+    {
+        if (!TryGetComponent<DarumaStack>(out var stack)) stack = gameObject.AddComponent<DarumaStack>(); // 前に作ったシーンにはないので
+        stack.Head = head;
+    }
 
     void Start()
     {

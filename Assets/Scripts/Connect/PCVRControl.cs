@@ -61,6 +61,8 @@ public class PCVRControl : MonoBehaviour
 
         string next;
         if (Time.time - hitTime < 1.5f) next = "命中！";
+        else if (!turn.IsFacingField)
+            next = attack.IsAmmoFull ? "弾が満タン(Tで振り向いて撃つ)" : "光の玉を中心に合わせて押す(左クリック)。同じ色を近くで続けて押すと多く貯まる";
         else if (!attack.HasAmmo) next = "弾がない(Tで背中を向けて貯める)";
         else if (!aimer.HasAim) next = "相手か遮蔽物を中心に合わせる(右ドラッグ)";
         else

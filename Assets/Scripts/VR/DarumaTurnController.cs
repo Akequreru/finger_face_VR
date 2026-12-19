@@ -5,7 +5,8 @@ using UnityEngine.Serialization;
 
 /// <summary>
 /// だるまさんがころんだの「振り向き」。
-/// ・フィールドに背中を向けている間は、弾と見張りの持ち時間が貯まる
+/// ・フィールドに背中を向けている間は、弾と見張りの持ち時間が貯まる。弾は、背中側に出る光の玉を押して貯める（ChargeOrbs）。
+///   押さなくても、とてもゆっくり貯まる。貯めている途中のゲージは、振り向くと消える
 /// ・頭がフィールドの方を向いたら「振り向いた」
 /// ・見られただけではやられない。手側がやられるのは、VRの弾に当たったときだけ
 /// ・VRの視界（中央から viewAngle 度以内）に入った人は、人ごとに graceTime 秒の猶予のあと、
@@ -62,12 +63,17 @@ public class DarumaTurnController : MonoBehaviour
     public float actionMoveWindow = 0.3f;
 
     [Header("弾のチャージ（背中を向けている間）")]
-    [Tooltip("背中を向けている間、何秒ごとに1発貯まるか。0 なら貯まらない。振り向くと途中までの分は消える")]
-    public float chargeInterval = 1.5f;
+    [Tooltip("背中を向けている間、光の玉を押さなくても、何秒ごとに1発貯まるか。0 なら自動では貯まらない。振り向くと途中までの分は消える")]
+    public float autoChargeInterval = 8f; // 前の chargeInterval(1.5秒)はシーンに残っていても使わない
 
     [Header("見張りの持ち時間（振り向いている間）")]
-    [Tooltip("振り向いてから目が疲れるまでの秒数。疲れると誰もバレず、手側がほとんど見えなくなる。背中を向けた時間と同じだけ戻る。0 なら疲れない")]
-    public float watchAllowance = 5f;
+    [Tooltip("振り向いてから目が疲れるまでの秒数。疲れると誰もバレず、手側がほとんど見えなくなる。0 なら疲れない")]
+    public float watchTime = 10f; // 前の watchAllowance(5秒)・watchSeconds(8秒)はシーンに残っていても使わない
+    [Tooltip("使い切った持ち時間が、背中を向けて満タンに戻るまでの秒数（持ち時間の長さによらない）")]
+    public float watchRefillSeconds = 5f;
+
+    /// <summary>見張りの持ち時間の長さ（秒）。0 なら疲れない</summary>
+    public float watchAllowance => watchTime;
 
     [Header("イベント（ネットワーク送信などをここに繋ぐ）")]
     public UnityEvent onTurnToField = new UnityEvent();
@@ -91,11 +97,25 @@ public class DarumaTurnController : MonoBehaviour
             ? Mathf.Clamp01(1f - (Time.time - _stateStartTime) / graceTime)
             : 0f;
 
-    /// <summary>次の1発が貯まるまでの進み具合 0〜1</summary>
+    /// <summary>次の1発が貯まるまでのゲージ 0〜1</summary>
     public float ChargeProgress { get; private set; }
+
+    /// <summary>背中を向けている間に、ゲージを貯める（1で1発。光の玉を押したとき）。あふれた分は次の1発に持ち越す。弾が上限なら捨てる</summary>
+    public void AddCharge(float bullets)
+    {
+        if (State != TurnState.Back || attack == null || !attack.UsesAmmo || bullets <= 0f) return;
+        _charge += bullets;
+        ConvertCharge();
+    }
 
     /// <summary>見張りの持ち時間の残り（秒）。振り向いている間に0になると、目が疲れる</summary>
     public float WatchTimeLeft { get; private set; } = float.MaxValue;
+
+    /// <summary>見張りの持ち時間を満タンにする（金の玉を押したとき）</summary>
+    public void RefillWatch()
+    {
+        if (watchAllowance > 0f) WatchTimeLeft = watchAllowance;
+    }
 
     /// <summary>振り向いていて、持ち時間を使い切った（目が疲れた）か。手側の端末では、届いた状態が入る</summary>
     public bool IsTired { get; private set; }
@@ -126,7 +146,7 @@ public class DarumaTurnController : MonoBehaviour
     public IReadOnlyList<VRTarget> Revealed => _revealed;
 
     float _stateStartTime;
-    float _chargeTimer;
+    float _charge; // ゲージ（1で1発）
     bool _initialized;
 
     readonly List<VRTarget> _revealed = new List<VRTarget>();
@@ -140,6 +160,13 @@ public class DarumaTurnController : MonoBehaviour
     {
         aimer = GetComponent<GazeAimer>();
         attack = GetComponent<VRAttackController>();
+    }
+
+    void Awake()
+    {
+        // 前に作ったシーンにはないので
+        if (!TryGetComponent<ChargeOrbs>(out _)) gameObject.AddComponent<ChargeOrbs>();
+        if (!TryGetComponent<DropWarning>(out _)) gameObject.AddComponent<DropWarning>();
     }
 
     void OnValidate()
@@ -161,7 +188,7 @@ public class DarumaTurnController : MonoBehaviour
         State = TurnState.Back;
         IsTired = false;
         ChargeProgress = 0f;
-        _chargeTimer = 0f;
+        _charge = 0f;
         _inViewSince.Clear();
         ClearRevealed();
     }
@@ -216,7 +243,7 @@ public class DarumaTurnController : MonoBehaviour
         if (IsFacingField && !wasFacing)
         {
             // 途中まで貯めた分は消える（こまめに振り向くほど弾が貯まりにくい）
-            _chargeTimer = 0f;
+            _charge = 0f;
             ChargeProgress = 0f;
             _inViewSince.Clear();
             onTurnToField.Invoke();
@@ -233,23 +260,25 @@ public class DarumaTurnController : MonoBehaviour
 
     void UpdateCharge()
     {
-        if (attack == null || !attack.UsesAmmo || chargeInterval <= 0f || attack.IsAmmoFull)
+        if (attack == null || !attack.UsesAmmo || attack.IsAmmoFull)
         {
-            _chargeTimer = 0f;
+            _charge = 0f;
             ChargeProgress = 0f;
             return;
         }
-
-        _chargeTimer += Time.deltaTime;
-        if (_chargeTimer >= chargeInterval)
-        {
-            _chargeTimer -= chargeInterval;
-            attack.AddAmmo(1);
-        }
-        ChargeProgress = Mathf.Clamp01(_chargeTimer / chargeInterval);
+        if (autoChargeInterval > 0f) _charge += Time.deltaTime / autoChargeInterval;
+        ConvertCharge();
     }
 
-    /// <summary>見張りの持ち時間。振り向いている間は減り、背中を向けている間は同じ速さで戻る（一瞬だけ背中を向けても、ほとんど戻らない）</summary>
+    /// <summary>ゲージが1を超えた分だけ弾にする</summary>
+    void ConvertCharge()
+    {
+        while (_charge >= 1f && attack.AddAmmo(1)) _charge -= 1f;
+        if (attack.IsAmmoFull) _charge = 0f;
+        ChargeProgress = Mathf.Clamp01(_charge);
+    }
+
+    /// <summary>見張りの持ち時間。振り向いている間は1秒に1秒減り、背中を向けている間は watchRefillSeconds で満タンになる速さで戻る（一瞬だけ背中を向けても、ほとんど戻らない）</summary>
     void UpdateWatchTime()
     {
         if (watchAllowance <= 0f)
@@ -258,7 +287,8 @@ public class DarumaTurnController : MonoBehaviour
             return;
         }
         if (WatchTimeLeft > watchAllowance) WatchTimeLeft = watchAllowance; // 初めの1コマ
-        float change = IsFacingField ? -Time.deltaTime : Time.deltaTime;
+        float refill = watchRefillSeconds > 0f ? watchAllowance / watchRefillSeconds : float.PositiveInfinity;
+        float change = IsFacingField ? -Time.deltaTime : Time.deltaTime * refill;
         WatchTimeLeft = Mathf.Clamp(WatchTimeLeft + change, 0f, watchAllowance);
     }
 

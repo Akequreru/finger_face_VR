@@ -88,6 +88,8 @@ public static class ConnectSceneBuilder
         attack.aimer = aimer;
         attack.maxAmmo = 5;
         var turn = go.AddComponent<DarumaTurnController>();
+        go.AddComponent<ChargeOrbs>(); // 背中を向けている間に押して弾を貯める光の玉
+        go.AddComponent<DropWarning>(); // だるま落としの段が壊れてから落ちるまでの警告
         turn.aimer = aimer;
         turn.attack = attack;
         turn.fieldAnchor = anchor;
@@ -118,6 +120,7 @@ public static class ConnectSceneBuilder
         hitbox.height = top;
         hitbox.radius = place.bodyRadius;
         root.AddComponent<VRHealth>();
+        root.AddComponent<DarumaStack>(); // ステージに段があれば、HPが減るごとに下から抜ける
 
         if (place.follower != null)
         {
