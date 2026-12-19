@@ -2,7 +2,8 @@ using System.Collections.Generic;
 using UnityEngine;
 
 /// <summary>
-/// 視界中央の照準「＋」と、見つめ時間の円ゲージを表示する。
+/// 視界中央の照準「＋」と、撃てるようになるまでの円ゲージを表示する。撃てるようになると「＋」がオレンジになる。
+/// 強化弾が貯まり始めると外側にもう1つの円ゲージが出て、撃てるようになると「＋」が強化弾の色（VRAttackController.powerColor）になる。
 /// 頭（カメラ）の子にメッシュを作って描くので、VRでもずれずに追従する。
 /// </summary>
 public class GazeReticle : MonoBehaviour
@@ -27,8 +28,10 @@ public class GazeReticle : MonoBehaviour
     [Tooltip("＋の大きさ")]
     public float crossSize = 0.03f;
     public float lineThickness = 0.003f;
-    [Tooltip("見つめ時間ゲージの半径")]
+    [Tooltip("撃てるようになるまでのゲージの半径")]
     public float gaugeRadius = 0.025f;
+    [Tooltip("強化弾のゲージの半径")]
+    public float powerGaugeRadius = 0.034f;
 
     [Header("狙える範囲の表示（調整用）")]
     public bool showAimRange = true;
@@ -36,6 +39,7 @@ public class GazeReticle : MonoBehaviour
 
     [Header("色")]
     public Color idleColor = new Color(1f, 1f, 1f, 0.8f);
+    [Tooltip("撃てるようになったときの「＋」の色")]
     public Color aimedColor = new Color(1f, 0.6f, 0.1f, 1f);
     public Color cooldownColor = new Color(0.5f, 0.5f, 0.5f, 0.6f);
     public Color gaugeColor = new Color(1f, 0.25f, 0.1f, 1f);
@@ -59,10 +63,12 @@ public class GazeReticle : MonoBehaviour
 
         UpdateDepth();
 
-        bool aimed = aimer != null && aimer.CurrentTarget != null;
+        bool ready = attack != null && attack.IsReady; // トリガーを引けば撃てる
+        bool powerReady = attack != null && attack.IsPowerReady;
         bool cooling = attack != null && (attack.IsCoolingDown || !attack.HasAmmo); // 弾切れも灰色
-        float progress = attack != null ? attack.DwellProgress : 0f;
-        Color crossColor = cooling ? cooldownColor : aimed ? aimedColor : idleColor;
+        float progress = attack != null ? attack.ChargeProgress : 0f;
+        float power = attack != null ? attack.PowerProgress : 0f;
+        Color crossColor = cooling ? cooldownColor : powerReady ? attack.powerColor : ready ? aimedColor : idleColor;
 
         _v.Clear(); _c.Clear(); _t.Clear();
 
@@ -77,9 +83,11 @@ public class GazeReticle : MonoBehaviour
         VRHudUtil.AddQuad(_v, _c, _t, Vector2.zero, new Vector2(crossSize, lineThickness), crossColor);
         VRHudUtil.AddQuad(_v, _c, _t, Vector2.zero, new Vector2(lineThickness, crossSize), crossColor);
 
-        // 見つめ時間ゲージ
+        // 撃てるようになるまでのゲージ
         if (progress > 0f)
             VRHudUtil.AddArc(_v, _c, _t, gaugeRadius, lineThickness * 1.5f, progress, 48, gaugeColor);
+        if (power > 0f)
+            VRHudUtil.AddArc(_v, _c, _t, powerGaugeRadius, lineThickness * 1.5f, power, 48, attack.powerColor);
 
         VRHudUtil.Apply(_mesh, _v, _c, _t);
     }
@@ -98,10 +106,10 @@ public class GazeReticle : MonoBehaviour
             float scale = Mathf.Max(head.lossyScale.z, 0.0001f); // XR Originの拡大率
             float worldDepth = -1f;
 
-            if (aimer.CurrentTarget != null)
+            if (aimer.HasAim)
             {
-                // 狙っている相手までの奥行き
-                worldDepth = Vector3.Dot(aimer.CurrentTarget.AimPosition - head.position, head.forward);
+                // 狙っている相手（遮蔽物）までの奥行き
+                worldDepth = Vector3.Dot(aimer.AimPoint - head.position, head.forward);
             }
             else if (Physics.Raycast(head.position, head.forward, out var hit,
                          maxDepth * scale, aimer.obstacleMask, QueryTriggerInteraction.Ignore))

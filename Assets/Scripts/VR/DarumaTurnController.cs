@@ -1,13 +1,20 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
+using UnityEngine.Serialization;
 
 /// <summary>
 /// だるまさんがころんだの「振り向き」。
-/// ・フィールドに背中を向けている間は、弾が貯まる
-/// ・頭がフィールドの方を向いたら「振り向いた」。猶予のあと見張りを始める
-/// ・見張り中、視界の中央付近で隠れずに動いている相手は「見られた」になる（弾を使わずに倒せる）
-/// 止まっている相手・隠れている相手は、今までどおり撃って倒す（弾が要る）。
+/// ・フィールドに背中を向けている間は、弾と見張りの持ち時間が貯まる
+/// ・頭がフィールドの方を向いたら「振り向いた」
+/// ・見られただけではやられない。手側がやられるのは、VRの弾に当たったときだけ
+/// ・VRの視界（中央から viewAngle 度以内）に入った人は、人ごとに graceTime 秒の猶予のあと、
+///   視界から外れるまでグー（隠れる動作）を出し続けないと「バレる」。猶予の途中で視界から外れたら、次に入ったときに数え直す
+/// ・バレた人は、revealDuration 秒の間、VRの画面に壁越しに姿が映り、視界の外にいれば方向が矢印で出る（OffscreenTargetIndicator）。
+///   バレている間もグーを出さずに視界にいると延びる。VRが背中を向けると消える
+/// ・振り向いている間は、見張りの持ち時間が減る。使い切ると「目が疲れる」（居座って見張り続けられないように）。
+///   疲れている間は、誰もバレず、手側はVRの画面にほとんど映らず狙えない（VRTarget.IsUnseen）。弾は当たる。
+///   撃った直後の人、照準でとらえている人、遮蔽物を壊されて隠れきれない人だけは見える（VRTarget.IsSeenWhileTired）
 /// </summary>
 public class DarumaTurnController : MonoBehaviour
 {
@@ -15,9 +22,9 @@ public class DarumaTurnController : MonoBehaviour
     {
         /// <summary>フィールドに背中を向けている（弾が貯まる）</summary>
         Back,
-        /// <summary>振り向いた直後の猶予（まだ見られない）</summary>
+        /// <summary>振り向いた直後の猶予（この間にグーを出せばバレない）</summary>
         Grace,
-        /// <summary>見張り中（動いている相手を見つけたら倒せる）</summary>
+        /// <summary>見張り中（グーを出していない人が動いたらバレる）</summary>
         Watching,
     }
 
@@ -37,12 +44,16 @@ public class DarumaTurnController : MonoBehaviour
     public float turnExitAngle = 110f;
 
     [Header("見張り")]
-    [Tooltip("振り向いてから見張りが始まるまでの猶予（秒）。手側が止まる・隠れるための時間")]
-    public float graceTime = 0.7f;
+    [Tooltip("視界に入ってから、グーを出すまでの猶予（秒）。人ごとに数える。振り向いた直後の「振り向いた！」の表示の長さにも使う")]
+    public float graceTime = 1f;
 
-    [Tooltip("視界の中央からこの角度以内にいる相手を見張れる")]
+    [Tooltip("バレてから、方向の矢印が消えるまでの秒数。バレている間もグーを出さずに視界にいると延びる")]
+    public float revealDuration = 3f;
+
+    [Tooltip("視界の中央からこの角度以内にいる人だけがバレる。だいたい画面に映る範囲（Cardboardの標準は上下左右40度）より少し内側")]
     [Range(5f, 60f)]
-    public float spotAngle = 35f;
+    [FormerlySerializedAs("spotAngle")]
+    public float viewAngle = 35f;
 
     [Tooltip("この速さ（m/s）より速く動いていたら「動いている」とみなす")]
     public float moveSpeedThreshold = 0.5f;
@@ -50,17 +61,18 @@ public class DarumaTurnController : MonoBehaviour
     [Tooltip("撃つなどの動作（VRTarget.ReportAction）を、何秒間「動いている」とみなすか")]
     public float actionMoveWindow = 0.3f;
 
-    [Tooltip("動いているのが見え続けてから「見られた」になるまでの秒数（一瞬の揺れで捕まらないように）")]
-    public float spotConfirmTime = 0.15f;
-
     [Header("弾のチャージ（背中を向けている間）")]
     [Tooltip("背中を向けている間、何秒ごとに1発貯まるか。0 なら貯まらない。振り向くと途中までの分は消える")]
     public float chargeInterval = 1.5f;
 
+    [Header("見張りの持ち時間（振り向いている間）")]
+    [Tooltip("振り向いてから目が疲れるまでの秒数。疲れると誰もバレず、手側がほとんど見えなくなる。背中を向けた時間と同じだけ戻る。0 なら疲れない")]
+    public float watchAllowance = 5f;
+
     [Header("イベント（ネットワーク送信などをここに繋ぐ）")]
     public UnityEvent onTurnToField = new UnityEvent();
     public UnityEvent onTurnAway = new UnityEvent();
-    public UnityEvent<VRTarget> onSpotted = new UnityEvent<VRTarget>();
+    public UnityEvent<VRTarget> onRevealed = new UnityEvent<VRTarget>();
 
     /// <summary>シーンで有効な振り向き判定（ダミーなどが参照する）</summary>
     public static DarumaTurnController Current { get; private set; }
@@ -82,17 +94,47 @@ public class DarumaTurnController : MonoBehaviour
     /// <summary>次の1発が貯まるまでの進み具合 0〜1</summary>
     public float ChargeProgress { get; private set; }
 
-    /// <summary>最後に誰かを見つけた時刻（HUDの演出用）</summary>
-    public float LastSpotTime { get; private set; } = float.NegativeInfinity;
+    /// <summary>見張りの持ち時間の残り（秒）。振り向いている間に0になると、目が疲れる</summary>
+    public float WatchTimeLeft { get; private set; } = float.MaxValue;
+
+    /// <summary>振り向いていて、持ち時間を使い切った（目が疲れた）か。手側の端末では、届いた状態が入る</summary>
+    public bool IsTired { get; private set; }
+
+    /// <summary>見張りの持ち時間の残り 0〜1（HUD用）</summary>
+    public float WatchTimeLeft01 => watchAllowance > 0f ? Mathf.Clamp01(WatchTimeLeft / watchAllowance) : 1f;
+
+    /// <summary>最後に誰かがバレた時刻（演出用）</summary>
+    public float LastRevealTime { get; private set; } = float.NegativeInfinity;
+
+    /// <summary>pointが、VRの視界（中央から viewAngle 度以内）に入っているか。手側の端末でも、届いたVRの向きで使える</summary>
+    public bool InView(Vector3 point)
+    {
+        Transform head = aimer != null && aimer.Head != null ? aimer.Head : transform;
+        Vector3 to = point - head.position;
+        return to.sqrMagnitude > 1e-6f && Vector3.Angle(head.forward, to) <= viewAngle;
+    }
+
+    /// <summary>ほかの端末のVRの状態を写す。この端末ではVRを動かさない（無効の）ときに、手側の表示のために使う</summary>
+    public void Mirror(TurnState state, bool tired)
+    {
+        if (isActiveAndEnabled) return;
+        State = state;
+        IsTired = tired;
+    }
+
+    /// <summary>今バレている相手。倒されてバレなくなった人や、消えた人も残っていることがあるので、IsRevealed を確かめて使う</summary>
+    public IReadOnlyList<VRTarget> Revealed => _revealed;
 
     float _stateStartTime;
     float _chargeTimer;
     bool _initialized;
 
-    // 相手ごとに「動いているのが見え続けている秒数」
-    readonly Dictionary<VRTarget, float> _seenMoving = new Dictionary<VRTarget, float>();
-    readonly List<VRTarget> _spotted = new List<VRTarget>();
-    readonly List<VRTarget> _stale = new List<VRTarget>();
+    readonly List<VRTarget> _revealed = new List<VRTarget>();
+    readonly Dictionary<VRTarget, float> _revealUntil = new Dictionary<VRTarget, float>();
+    // 視界に入っている相手と、入った時刻。隠れきっている人も数え続ける（立ち上がったら、すぐ確かめる）
+    readonly Dictionary<VRTarget, float> _inViewSince = new Dictionary<VRTarget, float>();
+    readonly List<VRTarget> _found = new List<VRTarget>();
+    readonly List<VRTarget> _scratch = new List<VRTarget>();
 
     void Reset()
     {
@@ -117,9 +159,11 @@ public class DarumaTurnController : MonoBehaviour
     {
         if (Current == this) Current = null;
         State = TurnState.Back;
+        IsTired = false;
         ChargeProgress = 0f;
         _chargeTimer = 0f;
-        _seenMoving.Clear();
+        _inViewSince.Clear();
+        ClearRevealed();
     }
 
     void Update()
@@ -148,24 +192,19 @@ public class DarumaTurnController : MonoBehaviour
                 break;
 
             case TurnState.Grace:
-                if (HeadAngleFromField >= turnExitAngle)
-                {
-                    SetState(TurnState.Back);
-                    break;
-                }
-                if (Time.time - _stateStartTime >= graceTime)
-                    SetState(TurnState.Watching);
-                break;
-
             case TurnState.Watching:
                 if (HeadAngleFromField >= turnExitAngle)
                 {
                     SetState(TurnState.Back);
                     break;
                 }
-                UpdateSpotting(head);
+                if (State == TurnState.Grace && Time.time - _stateStartTime >= graceTime)
+                    SetState(TurnState.Watching);
+                UpdateReveal();
                 break;
         }
+        UpdateWatchTime();
+        IsTired = IsFacingField && watchAllowance > 0f && WatchTimeLeft <= 0f;
     }
 
     void SetState(TurnState next)
@@ -179,11 +218,13 @@ public class DarumaTurnController : MonoBehaviour
             // 途中まで貯めた分は消える（こまめに振り向くほど弾が貯まりにくい）
             _chargeTimer = 0f;
             ChargeProgress = 0f;
+            _inViewSince.Clear();
             onTurnToField.Invoke();
         }
         else if (!IsFacingField && wasFacing)
         {
-            _seenMoving.Clear();
+            _inViewSince.Clear();
+            ClearRevealed();
             onTurnAway.Invoke();
         }
     }
@@ -208,46 +249,76 @@ public class DarumaTurnController : MonoBehaviour
         ChargeProgress = Mathf.Clamp01(_chargeTimer / chargeInterval);
     }
 
+    /// <summary>見張りの持ち時間。振り向いている間は減り、背中を向けている間は同じ速さで戻る（一瞬だけ背中を向けても、ほとんど戻らない）</summary>
+    void UpdateWatchTime()
+    {
+        if (watchAllowance <= 0f)
+        {
+            WatchTimeLeft = 0f;
+            return;
+        }
+        if (WatchTimeLeft > watchAllowance) WatchTimeLeft = watchAllowance; // 初めの1コマ
+        float change = IsFacingField ? -Time.deltaTime : Time.deltaTime;
+        WatchTimeLeft = Mathf.Clamp(WatchTimeLeft + change, 0f, watchAllowance);
+    }
+
     // ---------------------------------------------------------------- 見張り
 
-    void UpdateSpotting(Transform head)
+    void UpdateReveal()
     {
-        Vector3 origin = head.position;
-        Vector3 forward = head.forward;
-        float dt = Time.deltaTime;
-
-        _spotted.Clear();
-        var targets = VRTarget.Active;
-        for (int i = 0; i < targets.Count; i++)
+        // 目が疲れている間は、誰もバレない。バレていた人の矢印も消える
+        if (IsTired)
         {
-            var t = targets[i];
-            if (Time.time - _stateStartTime < t.ExtraGrace || !IsMoving(t) || !IsInSight(t, origin, forward))
-            {
-                _seenMoving.Remove(t);
-                continue;
-            }
-
-            _seenMoving.TryGetValue(t, out float seen);
-            seen += dt;
-            if (seen >= spotConfirmTime)
-            {
-                _seenMoving.Remove(t);
-                _spotted.Add(t);
-            }
-            else
-            {
-                _seenMoving[t] = seen;
-            }
+            _inViewSince.Clear();
+            ClearRevealed();
+            return;
         }
 
-        // 消えた・無効になった相手の記録を掃除
-        _stale.Clear();
-        foreach (var t in _seenMoving.Keys)
-            if (t == null || !t.isActiveAndEnabled) _stale.Add(t);
-        foreach (var t in _stale) _seenMoving.Remove(t);
+        float now = Time.time;
+        _found.Clear();
 
-        // ReceiveSpotted の中で相手が無効になることがあるので、ループの外で通知する
-        foreach (var t in _spotted) Spot(t);
+        // 視界に入っている人を数える。隠れきっている人（無効）も、すでに数えていれば続ける
+        _scratch.Clear();
+        _scratch.AddRange(VRTarget.Active);
+        foreach (var t in _inViewSince.Keys)
+            if (t != null && !t.isActiveAndEnabled && t.IsConcealed) _scratch.Add(t);
+
+        for (int i = 0; i < _scratch.Count; i++)
+        {
+            var t = _scratch[i];
+            if (!InView(t.AimPosition))
+            {
+                _inViewSince.Remove(t); // 視界から外れたら、次に入ったときに数え直す
+                continue;
+            }
+            if (!_inViewSince.TryGetValue(t, out float since))
+            {
+                _inViewSince[t] = now;
+                continue;
+            }
+            // 猶予（通信の遅れの分も足す）のあと、グーを出していなければバレる。バレている間なら延びる
+            if (now - since >= graceTime + t.ExtraGrace && t.isActiveAndEnabled && !t.IsHiding) _found.Add(t);
+        }
+
+        // やられた人・消えた人は、数えるのをやめる
+        _scratch.Clear();
+        foreach (var t in _inViewSince.Keys)
+            if (t == null || (!t.isActiveAndEnabled && !t.IsConcealed)) _scratch.Add(t);
+        foreach (var t in _scratch) _inViewSince.Remove(t);
+
+        // SetRevealed の中で相手の状態が変わることがあるので、ループの外で知らせる
+        foreach (var t in _found) Reveal(t, now + revealDuration);
+
+        // 時間が過ぎたら、バレていたのが消える
+        for (int i = _revealed.Count - 1; i >= 0; i--)
+        {
+            var t = _revealed[i];
+            if (t != null && t.IsRevealed && _revealUntil.TryGetValue(t, out float until) && now < until) continue;
+            _revealed.RemoveAt(i);
+            if (t == null) continue;
+            _revealUntil.Remove(t);
+            t.SetRevealed(false);
+        }
     }
 
     /// <summary>相手が「動いている」か（移動中、または撃つなどの動作をした直後）</summary>
@@ -256,23 +327,23 @@ public class DarumaTurnController : MonoBehaviour
         return (t.ReportedMoving ?? t.Speed > moveSpeedThreshold) || Time.time - t.LastActionTime < actionMoveWindow;
     }
 
-    /// <summary>相手が見張りの範囲に入っていて、壁に隠れていないか</summary>
-    public bool IsInSight(VRTarget t, Vector3 origin, Vector3 forward)
+    void Reveal(VRTarget t, float until)
     {
-        Vector3 to = t.AimPosition - origin;
-        float dist = to.magnitude;
-        if (dist < 0.001f) return false;
-        if (aimer != null && dist > aimer.maxDistance) return false;
-        if (Vector3.Angle(forward, to) > spotAngle) return false;
-        return aimer == null || aimer.HasLineOfSight(origin, to / dist, dist, t);
+        _revealUntil[t] = until;
+        if (t.IsRevealed && _revealed.Contains(t)) return; // バレている間は、時間を延ばすだけ
+        LastRevealTime = Time.time;
+        Debug.Log($"[Daruma] バレた！ {t.name}");
+        if (!_revealed.Contains(t)) _revealed.Add(t);
+        t.SetRevealed(true);
+        onRevealed.Invoke(t);
     }
 
-    void Spot(VRTarget t)
+    void ClearRevealed()
     {
-        LastSpotTime = Time.time;
-        Debug.Log($"[Daruma] 見られた！ {t.name}");
-        t.ReceiveSpotted();
-        onSpotted.Invoke(t);
+        foreach (var t in _revealed)
+            if (t != null) t.SetRevealed(false);
+        _revealed.Clear();
+        _revealUntil.Clear();
     }
 
     // ---------------------------------------------------------------- ユーティリティ

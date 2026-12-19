@@ -12,6 +12,7 @@ using UnityEngine;
 /// </summary>
 public static class StageDarumaSceneBuilder
 {
+    const int CoverDurability = 2; // VRの弾が何発当たると遮蔽物が壊れるか
     const string BaseScene = "Assets/Scenes/Stages/TestStage.unity";
     const string ScenePath = "Assets/Scenes/Stages/TestStageDaruma.unity";
 
@@ -117,6 +118,13 @@ public static class StageDarumaSceneBuilder
             report.AppendLine($"  {(far ? "出撃" : "    ")} {Distance(cover):F1}m {Path(cover.transform)}");
         }
         Debug.Log($"遮蔽物の一覧(中心からの距離):\n{report}");
+        // だるまさんがころんだでは、遮蔽物はVRの弾で壊れる(ConnectTestと同じく2発)
+        foreach (var cover in Object.FindObjectsByType<Cover>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+        {
+            var breakable = new SerializedObject(cover);
+            breakable.FindProperty("durability").intValue = CoverDurability;
+            breakable.ApplyModifiedPropertiesWithoutUndo();
+        }
         // 手の側の最初の位置はSpawnPoint。そこから中心を見る
         var spawn = spawnPoint;
         if (spawn != null)

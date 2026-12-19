@@ -26,8 +26,8 @@ public class DisplayCharacter : MonoBehaviour
     /// <summary>撃ったとき。引数は飛び始めた弾。後でGameManagerが受け取る。</summary>
     public event Action<Bullet> Shot;
 
-    /// <summary>遮蔽物の裏でしゃがみきって、止まっている。VRからは見えない扱いにする。</summary>
-    public bool IsConcealed => IsAlive && IsHiding && !IsMoving && crouch >= 1f && CoverAhead(transform.forward, 2.5f) != null;
+    /// <summary>遮蔽物の裏でしゃがみきって、止まっている。VRからは見えない扱いにする。遮蔽物を壊された後しばらくは、隠れきれない。</summary>
+    public bool IsConcealed => IsAlive && IsHiding && !IsMoving && !IsExposed && crouch >= 1f && CoverAhead(transform.forward, Cover.ConcealReach) != null;
 
     /// <summary>ガンファイトモードか。移動は隣の遮蔽物まで、隠れるのはその場で、弾は目の高さから飛ぶ。</summary>
     public bool IsDuel => duelist != null;
@@ -35,15 +35,28 @@ public class DisplayCharacter : MonoBehaviour
 
     /// <summary>遮蔽物が壊れて棒立ちになっている。移動も隠れることもできない。</summary>
     public bool IsStaggered => Time.time < staggerUntil;
-    [Tooltip("遮蔽物が壊れたときに棒立ちになる秒数")]
+    [Tooltip("遮蔽物が壊れたときに棒立ちになる秒数(ガンファイト)")]
     [SerializeField] float staggerSeconds = 1f;
+    [Tooltip("だるまさんがころんだで、VRの弾で遮蔽物が壊れたときに棒立ちになる秒数。VRは壊したあと、次に撃てるまでに1.5秒ほどかかるので、それより長くする")]
+    [SerializeField] float darumaStaggerSeconds = 2f;
     float staggerUntil;
 
-    public bool IsHidingBehind(Cover cover) => IsAlive && IsHiding && CoverAhead(transform.forward, 2.5f) == cover;
+    /// <summary>だるまさんがころんだで、遮蔽物を壊されてから、隠れきれずVRから必ず見える間。よろけている間も含む。</summary>
+    public bool IsExposed => Time.time < exposedUntil;
+    [Tooltip("だるまさんがころんだで、遮蔽物を壊されてよろけ始めてから、この秒数は隠れきれず、VRから必ず見える(目が疲れていても)。よろける秒数より長くする")]
+    [SerializeField] float darumaExposedSeconds = 5f;
+    float exposedUntil;
+
+    /// <summary>coverが壊れたら、よろけるか。ガンファイトは裏に隠れている人だけ、だるまさんがころんだは、グーに関係なく前にいる人全員</summary>
+    public bool IsStaggeredBy(Cover cover) =>
+        IsAlive && (IsHiding || !IsDuel) && CoverAhead(transform.forward, Cover.ConcealReach) == cover;
+
+    public bool IsHidingBehind(Cover cover) => IsAlive && IsHiding && CoverAhead(transform.forward, Cover.ConcealReach) == cover;
 
     public void Stagger()
     {
-        staggerUntil = Time.time + staggerSeconds;
+        staggerUntil = Time.time + (IsDuel ? staggerSeconds : darumaStaggerSeconds);
+        if (!IsDuel) exposedUntil = Time.time + Mathf.Max(darumaExposedSeconds, darumaStaggerSeconds);
         IsHiding = false;
         heading = null;
         path.Clear();
@@ -160,6 +173,7 @@ public class DisplayCharacter : MonoBehaviour
         path.Clear();
         IsHiding = false;
         staggerUntil = 0f;
+        exposedUntil = 0f;
         pan = 0f;
         lean = 0f;
         shift = 0f;

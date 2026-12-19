@@ -308,6 +308,8 @@ MonoBehaviour:
   crouchHeight: 0.5
   crouchSeconds: 0.15
   staggerSeconds: 1
+  darumaStaggerSeconds: 2
+  darumaExposedSeconds: 5
   panEdge: 0.15
   panSpeed: 90
   assistRadius: 0.06

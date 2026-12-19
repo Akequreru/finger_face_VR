@@ -152,7 +152,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &27183069
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -279,7 +279,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &32541846
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -498,7 +498,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &53031825
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -715,7 +715,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &104369138
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -842,7 +842,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &155471282
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -969,7 +969,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &168277493
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1186,7 +1186,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &210157665
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1313,7 +1313,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &222703106
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1733,7 +1733,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &254162135
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -1860,7 +1860,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &361025706
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -2137,7 +2137,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &442537728
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -2264,7 +2264,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &463559123
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -2391,7 +2391,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &555737495
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -2518,7 +2518,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &557946049
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -2676,7 +2676,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &605025040
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -2849,7 +2849,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &677063776
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -2976,7 +2976,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &770452152
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -3103,7 +3103,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &898364081
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -3230,7 +3230,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &975140063
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -3357,7 +3357,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &985190710
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -3484,7 +3484,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1016180670
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -3701,7 +3701,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1152917844
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -3828,7 +3828,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1168398330
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -3955,7 +3955,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1181236590
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -4082,7 +4082,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1188496820
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -4209,7 +4209,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1193802285
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -4336,7 +4336,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1249522450
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -4463,7 +4463,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1273049189
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -4590,7 +4590,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1276473814
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -4844,7 +4844,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1292218248
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -4971,7 +4971,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1300161680
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -5098,7 +5098,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1332112809
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -5274,7 +5274,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1480763461
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -5401,7 +5401,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1533931222
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -5528,7 +5528,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1664140789
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -5655,7 +5655,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1685429441
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -5782,7 +5782,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1692702024
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -6055,7 +6055,7 @@ MonoBehaviour:
   fieldAnchor: {fileID: 1751349841}
   turnEnterAngle: 80
   turnExitAngle: 110
-  graceTime: 0.7
+  graceTime: 1
   spotAngle: 35
   moveSpeedThreshold: 0.5
   actionMoveWindow: 0.3
@@ -6243,7 +6243,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1882748691
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -6456,7 +6456,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1928879737
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -6583,7 +6583,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1946408022
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -6710,7 +6710,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &1963666995
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -6868,7 +6868,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &2005577373
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -6995,7 +6995,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &2006451218
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -7166,7 +7166,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &2053258641
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -7293,7 +7293,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &2056360046
 MeshRenderer:
   m_ObjectHideFlags: 0
@@ -7420,7 +7420,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Cover
   blocksBullets: 0
-  durability: 0
+  durability: 2
 --- !u!23 &2073711812
 MeshRenderer:
   m_ObjectHideFlags: 0

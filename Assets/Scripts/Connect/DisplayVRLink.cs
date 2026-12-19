@@ -2,11 +2,14 @@ using UnityEngine;
 
 /// <summary>
 /// 手の側のキャラと、VR側の仕組み(VRTarget)をつなぐ。オンラインでは、残機はホストが減らす(OnlineMatchを参照)。
-/// ・VRに撃たれる・見られると、残機が減る
-/// ・撃つと「動いた」扱いになる
+/// ・VRの弾に当たると、残機が減る（見られただけでは減らない）
+/// ・撃つと「動いた」扱いになる。グー（隠れる動作）を出しているかをVRに伝える
+/// ・だるまの視界に入っている間（バレるまでの残り時間も）と、バレている間は、画面にそう出す
+///   （オンラインでは、バレたかはVRの端末から、VRの向きと状態も届く。残り時間はこの端末で数えるので、通信の遅れの分ずれる）
 /// ・銃声は、だるまには撃った人の位置から、手の側には一定の音量で聞こえる(HandSpeakerを参照)
 /// ・場に出ていない間は、VRから狙えない
 /// ・遮蔽物の裏に隠れている間は、VRの画面に体が映らず、狙うことも見つけることもできない(手の側どうしは見える)
+/// ・だるまの目が疲れている間も、VRの画面に体が映らず狙えない。ただし弾は当たる。撃った直後などは見える(VRTarget.IsSeenWhileTired)
 /// </summary>
 [RequireComponent(typeof(VRTarget), typeof(DisplayCharacter), typeof(DisplayLives))]
 public class DisplayVRLink : MonoBehaviour
@@ -14,24 +17,33 @@ public class DisplayVRLink : MonoBehaviour
     VRTarget target;
     DisplayCharacter character;
     DisplayLives lives;
+    PlayerScreen screen;
     Renderer[] body;
     int[] layers; // 隠れる前のレイヤー
     bool concealed;
+    bool hiddenFromVR; // VRの画面に映さないレイヤーにしているか
+    DarumaTurnController turn; // オンラインでVRがほかの端末のときは無効で、届いた向きと状態が入る
+    float seenSince = -1f;     // だるまの視界に入った時刻。入っていなければ -1
 
     void Awake()
     {
         target = GetComponent<VRTarget>();
         character = GetComponent<DisplayCharacter>();
         lives = GetComponent<DisplayLives>();
+        screen = GetComponent<PlayerScreen>();
         target.onHit.AddListener(lives.Hit);
-        target.onSpotted.AddListener(lives.Hit);
         character.Shot += OnShot;
         if (!OnlineSession.InMatch) HandSpeaker.Ensure(); // オンラインでは、だるまは別の端末で聞く
         body = GetComponentsInChildren<Renderer>(true);
         layers = System.Array.ConvertAll(body, r => r.gameObject.layer);
     }
 
+    void Start() => turn = FindAnyObjectByType<DarumaTurnController>(FindObjectsInactive.Include);
+
     void OnDestroy() => character.Shot -= OnShot;
+
+    /// <summary>だるまが振り向いていて、その視界に入っているか（このときグーを出していないとバレる）</summary>
+    bool IsSeen => turn != null && turn.IsFacingField && !turn.IsTired && turn.InView(target.AimPosition);
 
     void OnShot(Bullet bullet)
     {
@@ -42,15 +54,53 @@ public class DisplayVRLink : MonoBehaviour
     void Update()
     {
         character.SetSound3D(HandSpeaker.IsSplit);
-        if (concealed != character.IsConcealed) SetConcealed(!concealed);
+        concealed = character.IsConcealed;
         // 有効にし直すと速さの記録も消えるので、出撃の瞬間移動は「動いた」にならない
         target.enabled = character.IsAlive && !concealed;
+        target.IsHiding = character.IsHiding;
+        target.IsConcealed = concealed;
+        // 目が疲れたかで映すかを変えるのは、VRの画面がこの端末にあるとき(だるまが動いているとき)だけ
+        target.IsUnseen = turn != null && turn.isActiveAndEnabled && turn.IsTired && !target.IsSeenWhileTired(character.IsExposed);
+        if (hiddenFromVR != (concealed || target.IsUnseen)) HideFromVR(!hiddenFromVR);
+        if (!character.IsAlive) target.SetRevealed(false); // やられたら、バレていたのも消える
+        bool seen = character.IsAlive && IsSeen;
+        if (!seen) seenSince = -1f;
+        else if (seenSince < 0f) seenSince = Time.time;
+    }
+
+    void OnGUI()
+    {
+        if (!character.IsAlive || MatchJudge.IsOver) return;
+        string text;
+        Color color;
+        if (target.IsRevealed) (text, color) = ("バレた！ だるまに壁越しに見えている", new Color(0.5f, 0.1f, 0.7f, 0.6f));
+        else if (seenSince >= 0f) (text, color) = (SeenText(), new Color(0.85f, 0.4f, 0.05f, 0.6f));
+        else return;
+        var area = PlayerScreen.AreaOf(screen);
+        var box = new Rect(area.x + area.width * 0.2f, area.height * 0.15f, area.width * 0.6f, area.height * 0.08f);
+        GUI.DrawTexture(box, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, color, 0f, 0f);
+        var style = new GUIStyle(GUI.skin.label)
+        {
+            alignment = TextAnchor.MiddleCenter,
+            fontSize = Screen.height / 28,
+            fontStyle = FontStyle.Bold,
+        };
+        style.normal.textColor = Color.white;
+        GUI.Label(box, text, style);
+    }
+
+    /// <summary>視界に入っている間の文字。グーを出していれば続けるように、出していなければバレるまでの残り時間を出す</summary>
+    string SeenText()
+    {
+        if (character.IsHiding) return "だるまに見られている　グーを続けて";
+        float left = turn.graceTime - (Time.time - seenSince);
+        return left > 0f ? $"だるまに見られている　あと{left:0.0}秒でバレる" : "だるまに見られている　グーを出して";
     }
 
     // VRのカメラだけが映さないレイヤーに移す
-    void SetConcealed(bool value)
+    void HideFromVR(bool value)
     {
-        concealed = value;
+        hiddenFromVR = value;
         for (int i = 0; i < body.Length; i++)
             body[i].gameObject.layer = value ? PCVRControl.HandOnlyLayer : layers[i];
     }
