@@ -43,6 +43,8 @@ public class OnlineMatch : MonoBehaviour
         IsVR = room.Ids.Contains(Messages.VRPlayerId);
         board = FindAnyObjectByType<MatchJudge>();
         board.BeginOnline(this);
+        // 傘の開け閉めなどを、端末ごとのタイマーではなく試合の経過時間で切り替えて、全端末でそろえる
+        AlternateObjectVisibility.SharedClock = () => board.Elapsed;
         health = FindAnyObjectByType<VRHealth>();
         health.ReportHit = () => Report(new GameEvent(GameEventType.HitVR, room.Ids[0]));
         covers = AllCovers();
@@ -262,6 +264,7 @@ public class OnlineMatch : MonoBehaviour
 
     void OnDestroy()
     {
+        AlternateObjectVisibility.SharedClock = null;
         if (room == null) return;
         room.HandReceived -= OnHand;
         room.VRReceived -= OnVR;
@@ -358,7 +361,7 @@ public class OnlineMatch : MonoBehaviour
                 Alive = character.IsAlive,
                 Moving = character.IsMoving,
                 Concealed = character.IsConcealed,
-                Hiding = character.IsHiding,
+                Hiding = character.IsHidingFromVR, // 閉じた傘の裏では、グーを出していても見つかる
                 Exposed = character.IsExposed,
             };
             room.SendHand(state);

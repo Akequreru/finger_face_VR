@@ -57,7 +57,7 @@ public class DisplayVRLink : MonoBehaviour
         concealed = character.IsConcealed;
         // 有効にし直すと速さの記録も消えるので、出撃の瞬間移動は「動いた」にならない
         target.enabled = character.IsAlive && !concealed;
-        target.IsHiding = character.IsHiding;
+        target.IsHiding = character.IsHidingFromVR; // 閉じた傘の裏では、グーを出していても見つかる
         target.IsConcealed = concealed;
         // 目が疲れたかで映すかを変えるのは、VRの画面がこの端末にあるとき(だるまが動いているとき)だけ
         target.IsUnseen = turn != null && turn.isActiveAndEnabled && turn.IsTired && !target.IsSeenWhileTired(character.IsExposed);

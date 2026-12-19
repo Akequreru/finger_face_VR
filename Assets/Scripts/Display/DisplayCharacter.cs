@@ -27,7 +27,27 @@ public class DisplayCharacter : MonoBehaviour
     public event Action<Bullet> Shot;
 
     /// <summary>遮蔽物の裏でしゃがみきって、止まっている。VRからは見えない扱いにする。遮蔽物を壊された後しばらくは、隠れきれない。</summary>
-    public bool IsConcealed => IsAlive && IsHiding && !IsMoving && !IsExposed && crouch >= 1f && CoverAhead(transform.forward, Cover.ConcealReach) != null;
+    public bool IsConcealed => IsAlive && IsHiding && !IsMoving && !IsExposed && crouch >= 1f && CoverAhead(transform.forward, Cover.ConcealReach) != null
+        && !IsBehindClosedUmbrella;
+
+    /// <summary>グーを出していて、だるまから見逃してもらえるか。閉じている傘の裏では、グーを出していても見つかる。</summary>
+    public bool IsHidingFromVR => IsHiding && !IsBehindClosedUmbrella;
+
+    /// <summary>前の近く(隠れきれる距離)に、閉じている傘がある。閉じた傘は隠れる場所にならない。</summary>
+    public bool IsBehindClosedUmbrella
+    {
+        get
+        {
+            foreach (var umbrella in AlternateObjectVisibility.All)
+            {
+                if (!umbrella.ShowsClosed) continue;
+                var to = Flat(umbrella.Shown.transform.position - transform.position);
+                if (to.magnitude <= Cover.ConcealReach && Vector3.Angle(transform.forward, to) < ClosedUmbrellaAngle) return true;
+            }
+            return false;
+        }
+    }
+    const float ClosedUmbrellaAngle = 60f; // 前のこの角度以内にある傘を、裏に隠れている傘とみなす
 
     /// <summary>ガンファイトモードか。移動は隣の遮蔽物まで、隠れるのはその場で、弾は目の高さから飛ぶ。</summary>
     public bool IsDuel => duelist != null;

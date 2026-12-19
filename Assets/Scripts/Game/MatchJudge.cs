@@ -52,6 +52,8 @@ public class MatchJudge : MonoBehaviour
     OnlineMatch online; // オンラインなら、ここでは決めずに、ホストが決めたことを表示する
 
     public float TimeLimit => timeLimit;
+    /// <summary>試合が始まってからの秒数。始まる前は0。オンラインでは、ホストが決めた残り時間から求めるので、全端末でそろう。</summary>
+    public float Elapsed => timeLimit - remaining;
     public void BeginOnline(OnlineMatch match) => online = match;
 
     public void SetTime(float remaining, bool started) => (this.remaining, this.started) = (remaining, started);
