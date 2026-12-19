@@ -79,11 +79,11 @@ public class OnlineSession : MonoBehaviour
         current = null;
     }
 
-    /// <summary>試合をやめて、部屋の画面に戻る。</summary>
+    /// <summary>試合をやめて、タイトルに戻る。</summary>
     public static void Leave()
     {
         Close();
-        GameScenes.Load(GameScenes.OnlineTest);
+        GameScenes.Load(GameScenes.Title);
     }
 
     void OnDestroy() => Shut();
