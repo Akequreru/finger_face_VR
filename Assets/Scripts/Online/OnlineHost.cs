@@ -35,17 +35,20 @@ public class OnlineHost : IOnlineRoom
     byte match;
     public bool HasVR => members.Values.Any(m => m.ids.Contains(Messages.VRPlayerId));
     public OnlineMode Mode { get; }
+    /// <summary>ローカル対戦。このPCの手側とスマホVRだけで遊び、ほかの手側PCは入れない。</summary>
+    public bool LocalOnly { get; }
     /// <summary>ほかの手側PCが入れる。</summary>
-    public bool AcceptsHands => Mode == OnlineMode.Gunfight || HasVR;
+    public bool AcceptsHands => !LocalOnly && (Mode == OnlineMode.Gunfight || HasVR);
     /// <summary>試合を始められる顔ぶれがそろっている。</summary>
     public bool CanStart => Mode == OnlineMode.Gunfight ? Players.Count == 2 : HasVR;
 
-    public OnlineHost(ITransport transport, int localHands, OnlineMode mode = OnlineMode.Daruma)
+    public OnlineHost(ITransport transport, int localHands, OnlineMode mode = OnlineMode.Daruma, bool localOnly = false)
     {
         if (localHands < 0 || localHands > Messages.MaxHandsPerPC || (mode == OnlineMode.Gunfight && localHands != 1))
             throw new ArgumentOutOfRangeException(nameof(localHands));
         this.transport = transport;
         Mode = mode;
+        LocalOnly = localOnly;
         Ids = Enumerable.Range(0, localHands).Select(i => (byte)i).ToArray();
         transport.Received += OnReceived;
         transport.Disconnected += OnDisconnected;
@@ -160,6 +163,7 @@ public class OnlineHost : IOnlineRoom
             return null;
         }
         if (role != OnlineRole.Hand || hands < 1 || hands > Messages.MaxHandsPerPC) return RejectReason.BadRequest;
+        if (LocalOnly) return RejectReason.Full; // ローカル対戦の部屋
         if (!AcceptsHands) return RejectReason.NoVR;
         if (Mode == OnlineMode.Gunfight && Players.Count >= 2) return RejectReason.Full;
         var used = Players.Select(p => p.Id).ToArray();

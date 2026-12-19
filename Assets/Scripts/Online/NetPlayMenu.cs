@@ -7,6 +7,7 @@ using UnityEngine;
 /// タイトルの、ネット対戦の画面(部屋を立てる・部屋に入る)。TitleMenuが描く。
 /// 部屋を立てる: (ダルマなら手側の人数を選ぶ) → 人がそろうのを待って試合を始める。
 /// 部屋に入る: (ダルマなら手側の人数を選ぶ) → 見つかった部屋か部屋コードで入る → ホストが始めるのを待つ。
+/// ローカル対戦のダルマも、スマホVRをつなぐために、ここで部屋を立てる(ほかのPCは入れない)。
 /// </summary>
 public class NetPlayMenu : IDisposable
 {
@@ -17,6 +18,7 @@ public class NetPlayMenu : IDisposable
     OnlineSession session;
     Step step;
     bool hosting;
+    bool local; // ローカル対戦のダルマ。このPCとスマホVRだけ
     OnlineMode mode;
     int hands;
     static string code = ""; // 試合から戻ってきても、打ち直さなくてよいように
@@ -28,12 +30,14 @@ public class NetPlayMenu : IDisposable
 
     public void Dispose() => finder.Dispose();
 
-    public void BeginHost(OnlineMode mode) => Begin(mode, true);
-    public void BeginJoin(OnlineMode mode) => Begin(mode, false);
+    public void BeginHost(OnlineMode mode) => Begin(mode, true, false);
+    public void BeginJoin(OnlineMode mode) => Begin(mode, false, false);
+    /// <summary>ローカル対戦のダルマ。手側の人数を選び、スマホVRがつながるのを待って始める。</summary>
+    public void BeginLocal() => Begin(OnlineMode.Daruma, true, true);
 
-    void Begin(OnlineMode mode, bool hosting)
+    void Begin(OnlineMode mode, bool hosting, bool local)
     {
-        (this.mode, this.hosting, error, back) = (mode, hosting, "", false);
+        (this.mode, this.hosting, this.local, error, back) = (mode, hosting, local, "", false);
         OnlineSession.Close();
         session = OnlineSession.Ensure();
         if (mode == OnlineMode.Daruma) step = Step.Hands;
@@ -50,7 +54,7 @@ public class NetPlayMenu : IDisposable
         }
         try
         {
-            session.Open(count, mode);
+            session.Open(count, mode, local);
             step = Step.Room;
         }
         catch (Exception e) when (e is InvalidOperationException || e is ArgumentException)
@@ -80,7 +84,7 @@ public class NetPlayMenu : IDisposable
     public bool Draw()
     {
         if (back) return false;
-        string title = $"{(hosting ? "部屋を立てる" : "部屋に入る")}({TitleMenu.ModeName(mode)})";
+        string title = local ? "ローカル対戦(ダルマ)" : $"{(hosting ? "部屋を立てる" : "部屋に入る")}({TitleMenu.ModeName(mode)})";
         ShotMenu.Label(new Rect(0f, 0.86f, 1f, 0.12f), title, 0.06f);
         switch (step)
         {
@@ -96,7 +100,7 @@ public class NetPlayMenu : IDisposable
     void DrawHands()
     {
         ShotMenu.Label(new Rect(0f, 0.7f, 1f, 0.1f), "このPCで遊ぶ手側の人数", 0.05f);
-        int from = hosting ? 0 : 1; // 部屋を立てるPCは、VRをつなぐだけ(0人)でもよい
+        int from = hosting && !local ? 0 : 1; // ネット対戦で部屋を立てるPCは、VRをつなぐだけ(0人)でもよい
         float width = 0.24f, gap = 0.04f;
         float left = 0.5f - ((Messages.MaxHandsPerPC - from + 1) * (width + gap) - gap) / 2f;
         for (int count = from; count <= Messages.MaxHandsPerPC; count++)
@@ -114,7 +118,8 @@ public class NetPlayMenu : IDisposable
         if (host == null) { Back(); return; }
         string status = host.Mode == OnlineMode.Gunfight
             ? host.CanStart ? "2人そろいました" : "相手を待っています"
-            : host.HasVR ? "VRがつながりました。手側のPCも入れます" : "VRを待っています(スマホで「ゲームに参加」を選ぶ)";
+            : host.HasVR ? local ? "スマホVRがつながりました" : "VRがつながりました。手側のPCも入れます"
+            : "VRを待っています(同じWi-Fiのスマホで「ゲームに参加」を選ぶ)";
         var lines = new List<string> { status, $"同じWi-Fiのアドレス: {OnlineTestMenu.LocalAddresses()}" };
         lines.Add($"部屋にいる人: {string.Join("・", host.Players.Select(p => $"{OnlineTestMenu.Name(p.Id)}({p.RoundTripMs}ms)"))}");
         ShotMenu.Label(new Rect(0.05f, 0.62f, 0.9f, 0.22f), string.Join("\n", lines), 0.033f);
@@ -138,7 +143,7 @@ public class NetPlayMenu : IDisposable
 
         if (host.CanStart) menu.Button(new Rect(0.15f, 0.1f, 0.32f, 0.13f), "試合を始める", host.StartMatch, 0.045f);
         else ShotMenu.Label(new Rect(0.15f, 0.1f, 0.32f, 0.13f), "そろうと始められます", 0.035f);
-        menu.Button(new Rect(0.53f, 0.1f, 0.32f, 0.13f), "部屋を閉じる", Back, 0.045f);
+        menu.Button(new Rect(0.53f, 0.1f, 0.32f, 0.13f), local ? "やめる" : "部屋を閉じる", Back, 0.045f);
     }
 
     void DrawRooms()

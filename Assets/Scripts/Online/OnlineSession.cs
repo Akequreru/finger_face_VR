@@ -29,12 +29,15 @@ public class OnlineSession : MonoBehaviour
     /// <summary>離れた場所からの入口。部屋を持っていなければnull。</summary>
     public RelayEntrance Relay { get; private set; }
 
-    /// <summary>部屋を作る。localHandsは、このPCの手側の人数。</summary>
-    public void Open(int localHands, OnlineMode mode = OnlineMode.Daruma)
+    /// <summary>
+    /// 部屋を作る。localHandsは、このPCの手側の人数。
+    /// localOnlyなら、ローカル対戦の部屋(入れるのは同じWi-FiのスマホVRだけで、部屋コードは取らない)。
+    /// </summary>
+    public void Open(int localHands, OnlineMode mode = OnlineMode.Daruma, bool localOnly = false)
     {
         var transport = new HostTransport(UnityTransportLink.Host());
-        var host = Host = new OnlineHost(transport, localHands, mode);
-        Relay = new RelayEntrance(transport);
+        var host = Host = new OnlineHost(transport, localHands, mode, localOnly);
+        if (!localOnly) Relay = new RelayEntrance(transport);
         beacon = new LanBeacon();
         host.Started += () => Enter(host);
     }
@@ -65,7 +68,7 @@ public class OnlineSession : MonoBehaviour
         if (Host != null)
         {
             beacon.Poll(Host.Mode == OnlineMode.Daruma && !Host.HasVR, Host.Mode);
-            Relay.Update(Host.AcceptsHands);
+            Relay?.Update(Host.AcceptsHands);
         }
         foreach (var client in Clients) client.Update();
     }

@@ -4,6 +4,7 @@ using UnityEngine;
 /// <summary>
 /// 最初の画面。撃つかクリックで選ぶ。
 /// ローカル対戦かネット対戦 → ダルマかガンファイト → (ネット対戦なら)部屋を立てるか入る、の順に進む。
+/// ダルマはローカル対戦でも、スマホVRがつながるのを待ってから始める。
 /// スマホVRでは、この画面の代わりに見つめて選ぶ画面(PhoneTitleMenu)を出す。
 /// </summary>
 [RequireComponent(typeof(HandAimReceiver))]
@@ -39,8 +40,8 @@ public class TitleMenu : MonoBehaviour
         receiver.Fired += OnFired;
         ConfigMenu.Ensure();
         // 部屋の画面のまま試合に入っていたら、部屋を立てるか入るかの画面に戻す
-        if (page == Page.Host || page == Page.Join) page = Page.NetRole;
-        if (!online) page = Page.Top;
+        if (page == Page.Host || page == Page.Join) page = online ? Page.NetRole : Page.Mode;
+        else if (!online) page = Page.Top;
         net = new NetPlayMenu(menu);
     }
 
@@ -95,7 +96,7 @@ public class TitleMenu : MonoBehaviour
                 break;
             case Page.Host:
             case Page.Join:
-                if (!net.Draw()) page = Page.NetRole; // 「戻る」か「部屋を閉じる」
+                if (!net.Draw()) page = online ? Page.NetRole : Page.Mode; // 「戻る」か「部屋を閉じる」
                 break;
         }
         ShotMenu.Label(new Rect(0f, 0.01f, 1f, 0.06f), "指で狙って撃つか、クリックで選ぶ　　C: 照準を合わせ直す", 0.026f);
@@ -106,7 +107,12 @@ public class TitleMenu : MonoBehaviour
     {
         mode = chosen;
         if (online) Go(Page.NetRole);
-        else GameScenes.Load(chosen == OnlineMode.Gunfight ? GameScenes.Gunfight : GameScenes.Daruma);
+        else if (chosen == OnlineMode.Daruma)
+        {
+            net.BeginLocal(); // ダルマはスマホVRとつないで遊ぶ
+            Go(Page.Host);
+        }
+        else GameScenes.Load(GameScenes.Gunfight);
     }
 
     void BackButton(Page to) => menu.Button(new Rect(0.375f, 0.12f, 0.25f, 0.12f), "戻る", () => Go(to));

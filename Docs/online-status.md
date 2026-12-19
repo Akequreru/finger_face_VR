@@ -4,6 +4,7 @@
 
 **2026-12-19 追記:** `feature/online` を `feature/stage-play` にマージした。続きは `feature/stage-play` で行う。stage-play の主な変更:
 - ダルマ（ローカルもオンラインも）は `Assets/Scenes/Stages/TestStageDaruma.unity`（TestStage を元にメニュー Tools/Connect/Create TestStage Daruma Scene で作る）
+- ローカル対戦のダルマも、スマホVRがつながらないと始められない。タイトルのローカル対戦 → ダルマで、手側の人数(1〜2人)を選ぶと部屋を立て(`OnlineSession.Open(..., localOnly: true)`)、入れるのはスマホVRだけ。部屋コードは取らない。試合はネット対戦と同じ `OnlineMatch` で動く
 - スマホでステージが映らず空だけになっていたのを直した。URP はビルド対象ではなく今のビルド先（`activeBuildTarget`）の画質設定でシェーダーを削るので、PC のまま Android を作ると Lit などが消える。`OnlineTestSceneBuilder.BuildFor` で、ビルド先を切り替えてから作り、終わったら戻す
 
 決まったことの正は [online-design.md](online-design.md)、作りの説明は [online-implementation.md](online-implementation.md)。この文書は「どこまでできて、何が残っているか」の引き継ぎ用。
