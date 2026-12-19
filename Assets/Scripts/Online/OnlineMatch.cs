@@ -27,6 +27,8 @@ public class OnlineMatch : MonoBehaviour
     VRHealth health;
     MatchScore shownScore;
     Cover[] covers;    // どの端末でも同じ順番。出撃位置を番号で伝える
+    const float PhoneReturnDelay = 3f; // 切れたことを見せてから、スマホVRをタイトルに戻すまで(秒)
+    float? closedAt;
     static double Now => Time.realtimeSinceStartupAsDouble;
 
     public bool IsVR { get; private set; }
@@ -237,6 +239,15 @@ public class OnlineMatch : MonoBehaviour
 
     void Update()
     {
+        if (IsVR && PhoneVR.IsDevice && !room.IsOpen)
+        {
+            // スマホVRは画面に触らずに遊ぶので、切れたら少し知らせてから、自分でタイトルに戻る
+            closedAt ??= Time.realtimeSinceStartup;
+            if (Time.realtimeSinceStartup - closedAt < PhoneReturnDelay) return;
+            enabled = false; // 読み込みが終わるまでの間に、何度も戻らないように
+            OnlineSession.Leave();
+            return;
+        }
         foreach (byte id in remotes.Keys.Where(id => room.Players.All(p => p.Id != id)).ToArray())
         {
             Destroy(remotes[id].gameObject);
@@ -304,7 +315,7 @@ public class OnlineMatch : MonoBehaviour
     }
 
     /// <summary>スマホVRでは画面に直接描けないので、視界の中に出す文字を渡す。</summary>
-    (string info, string notice) PhoneTexts() => (board.Summary, board.ResultText + (room.IsOpen ? "" : "\nホストとの接続が切れました"));
+    (string info, string notice) PhoneTexts() => (board.Summary, board.ResultText + (room.IsOpen ? "" : "\nホストとの接続が切れました\nメニューに戻ります"));
 
     void OnGUI()
     {
