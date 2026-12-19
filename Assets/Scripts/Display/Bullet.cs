@@ -61,6 +61,8 @@ public class Bullet : MonoBehaviour
         // 最初から重なっていた場合は着弾点が入らないので、今の位置を使う
         var point = hit.distance > 0f ? hit.point : transform.position;
         if (impactPrefab != null) Instantiate(impactPrefab, point, Quaternion.identity);
+        // 撃たれた向きは、見た目だけの弾でも覚える(オンラインのだるまの端末では、届いた弾は見た目だけ)
+        if (hit.collider.TryGetComponent<VRHealth>(out var struck)) struck.Struck(transform.forward);
         if (!harmless)
         {
             if (hit.collider.TryGetComponent<Cover>(out var cover)) cover.TakeHit(point);

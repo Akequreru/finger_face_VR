@@ -269,6 +269,7 @@ MonoBehaviour:
   port: 5005
   commandPort: 5006
   timeoutSeconds: 0.5
+  launchPython: 1
 --- !u!114 &6052952178016563185
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -281,9 +282,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 297f17a6a0dee5047a67bd699ef0e890, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HandAimDebugView
-  reticleSize: 0.25
-  reticleWidth: 2
-  reticleColor: {r: 0, g: 1, b: 0, a: 0.7}
 --- !u!114 &7796072413549417284
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -310,11 +308,22 @@ MonoBehaviour:
   crouchHeight: 0.5
   crouchSeconds: 0.15
   staggerSeconds: 1
+  darumaStaggerSeconds: 2
+  darumaExposedSeconds: 5
   panEdge: 0.15
   panSpeed: 90
   assistRadius: 0.06
   assistStrength: 0.5
   sideStep: 3
+  stepHeight: 1
+  dropHeight: 1.5
+  groundSpeed: 8
+  leanAngle: 35
+  leanSpeed: 150
+  leanMargin: 0.3
+  leanReach: 4
+  leanShift: 2.5
+  shiftSpeed: 3
 --- !u!114 &2189951984583392562
 MonoBehaviour:
   m_ObjectHideFlags: 0

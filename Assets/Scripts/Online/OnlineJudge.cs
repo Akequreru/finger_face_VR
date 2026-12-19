@@ -9,7 +9,7 @@ using UnityEngine;
 /// </summary>
 public class OnlineJudge
 {
-    /// <summary>隠れきってからこの秒数を過ぎていたら、撃たれても見つかっても無効にする。短いと隠れる側が有利になる。</summary>
+    /// <summary>隠れきってからこの秒数を過ぎていたら、撃たれても無効にする。短いと隠れる側が有利になる。</summary>
     const double HiddenGrace = 0.2;
 
     public struct Rules
@@ -61,7 +61,14 @@ public class OnlineJudge
     /// <summary>頼まれたこと・知らされたことを確かめて、正しければ全員に知らせる。</summary>
     public void Handle(GameEvent e, double now)
     {
-        if (IsOver || !players.TryGetValue(e.Id, out var player)) return;
+        if (IsOver) return;
+        // だるまが撃った弾と、だるまの弾が遮蔽物に当たったこと。確かめずに回す。Idは手側の人ではない
+        if (e.Type == GameEventType.VRFired || e.Type == GameEventType.CoverHit)
+        {
+            Decided?.Invoke(e);
+            return;
+        }
+        if (!players.TryGetValue(e.Id, out var player)) return;
         switch (e.Type)
         {
             case GameEventType.SpawnRequest:
@@ -79,7 +86,6 @@ public class OnlineJudge
                 if (--score.VRHp == 0) Finish(OverReason.VRDown);
                 break;
             case GameEventType.VRShot:
-            case GameEventType.VRSpotted:
                 if (!player.alive || now - player.hiddenSince > HiddenGrace) return;
                 player.alive = false;
                 player.lives--;

@@ -40,11 +40,14 @@ public class DisplaySpawn : MonoBehaviour
     float selectableAt;                    // これより前は選べない
     float deadline = float.PositiveInfinity; // これを過ぎたら自動で出る
     bool IsWaiting => Time.time < selectableAt;
+    /// <summary>選ぶのに制限時間があるか。倒された後はある。試合の最初はない(まだ試合時間も進んでいない)。</summary>
+    public bool HasTimeLimit => !float.IsPositiveInfinity(deadline);
 
     DisplayCharacter character;
     PlayerScreen screen;
     Camera overhead;
-    Vector3 forward; // 手の側が攻めていく向き。上から見た画面の上になる
+    Vector3 forward; // 手の側が攻めていく向き。FieldCenterがなければ、上から見た画面の上になる
+    Vector3 viewUp;  // 上から見た画面の上の向き。FieldCenterがあれば、出撃位置から中心(VR)を見る向き
     Vector3 center;  // 扇の中心
     Material normal, selected, taken;
     readonly List<(Vector3 point, Renderer marker, Cover cover)> spots = new List<(Vector3, Renderer, Cover)>();
@@ -58,7 +61,7 @@ public class DisplaySpawn : MonoBehaviour
     {
         character = GetComponent<DisplayCharacter>();
         screen = GetComponent<PlayerScreen>();
-        forward = transform.forward;
+        forward = viewUp = transform.forward;
         normal = new Material(markerMaterial) { color = markerColor };
         selected = new Material(markerMaterial) { color = selectedColor };
         taken = new Material(markerMaterial) { color = takenColor };
@@ -94,15 +97,30 @@ public class DisplaySpawn : MonoBehaviour
         center = FindCenter();
         float rearmost = 0f;
         foreach (var cover in covers) rearmost = Mathf.Max(rearmost, DistanceFromCenter(cover));
+        bool hasStarts = false; // ステージが出撃位置を決めているなら、そこだけ
+        foreach (var cover in covers) hasStarts |= cover.GetComponent<StartCover>() != null;
         foreach (var cover in covers)
         {
-            if (DistanceFromCenter(cover) < rearmost - rowDepth) continue;
+            if (hasStarts ? cover.GetComponent<StartCover>() == null : DistanceFromCenter(cover) < rearmost - rowDepth) continue;
             var point = PointBehind(cover);
             var marker = MakeMarker(point);
             marker.enabled = wait <= 0f; // 待っている間は見せない
             spots.Add((point, marker, cover));
         }
+        viewUp = ViewUp();
         ShowOverhead(covers);
+    }
+
+    /// <summary>
+    /// 上から見た画面の上の向き。中心(VR)があれば、出撃位置の真ん中から中心を見る向きにして、VRが奥(上)に来るようにする。
+    /// </summary>
+    Vector3 ViewUp()
+    {
+        if (spots.Count == 0 || FindAnyObjectByType<FieldCenter>() == null) return forward;
+        var mean = Vector3.zero;
+        foreach (var (point, _, _) in spots) mean += point;
+        var toCenter = Flat(center - mean / spots.Count);
+        return toCenter.sqrMagnitude > 0.01f ? toCenter.normalized : forward;
     }
 
     /// <summary>その遮蔽物から出撃する位置。中心から見て、遮蔽物の向こう側。</summary>
@@ -247,7 +265,7 @@ public class DisplaySpawn : MonoBehaviour
             overhead.cullingMask = GetComponentInChildren<Camera>(true).cullingMask; // 映す物は目のカメラと同じ
         }
         if (screen != null) overhead.rect = screen.Viewport;
-        var rotation = Quaternion.LookRotation(Vector3.down, forward);
+        var rotation = Quaternion.LookRotation(Vector3.down, viewUp);
         var toView = Quaternion.Inverse(rotation);
         Vector3 min = Vector3.positiveInfinity, max = Vector3.negativeInfinity;
         void Include(Vector3 world)

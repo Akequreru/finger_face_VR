@@ -12,7 +12,7 @@ public enum GameEventType : byte
     HitVR,
     /// <summary>だるまが、Idの人を撃った。</summary>
     VRShot,
-    /// <summary>だるまが、動いているIdの人を見つけた。</summary>
+    /// <summary>使わなくなった(見られただけではやられない。バレたかはVRStateで送る)。後ろの番号を変えないために残す。</summary>
     VRSpotted,
 
     /// <summary>Idの人が出撃した。Valueは遮蔽物の番号。</summary>
@@ -25,12 +25,19 @@ public enum GameEventType : byte
     // ここからはガンファイト。後から足したので、頼むものと決めたものが混ざっている
     /// <summary>撃った弾が相手に当たった。Idは撃った人、Valueはダメージ。</summary>
     DuelHit,
-    /// <summary>撃った弾が遮蔽物に当たった。Valueは遮蔽物の番号、Positionは当たった所。ホストが全員に回す。</summary>
+    /// <summary>撃った弾が遮蔽物に当たった。Valueは遮蔽物の番号、Positionは当たった所。ホストが全員に回す。だるまさんがころんだでは、だるまの弾(Idはだるま。1発で壊す強化弾は、壊れるまでの数だけ送る)。</summary>
     CoverHit,
     /// <summary>もう一度遊びたい。</summary>
     Again,
     /// <summary>Idの人の体力が変わった。Valueは残りの体力。ホストが決める。</summary>
     Damaged,
+
+    // ここからは、だるまさんがころんだに後から足したもの
+    /// <summary>
+    /// だるまが撃った。Positionから、Directionの向きへ。ホストが全員に回す。見た目だけで、当たったかはVRShotで知らせる。
+    /// Valueは、0なら通常弾。それ以外は強化弾で、追いかける人のID+1(分からなければ255)。
+    /// </summary>
+    VRFired,
 }
 
 /// <summary>勝敗が決まった理由。</summary>
@@ -48,7 +55,7 @@ public struct GameEvent
     public GameEvent(GameEventType type, byte id = 0, byte value = 0) : this() => (Type, Id, Value) = (type, id, value);
 
     /// <summary>だるまだけが送れるものか。</summary>
-    public bool IsFromVR => Type == GameEventType.VRShot || Type == GameEventType.VRSpotted;
+    public bool IsFromVR => Type == GameEventType.VRShot || Type == GameEventType.VRFired;
     /// <summary>ホストだけが送れるものか。</summary>
     public bool IsFromHost => Type == GameEventType.Spawned || Type == GameEventType.Killed || Type == GameEventType.Over
         || Type == GameEventType.Damaged;

@@ -9,11 +9,14 @@ EditorBuildSettings:
     path: Assets/Scenes/Title.unity
     guid: 166eea0ff8219794e9e49b05d5b2f188
   - enabled: 1
-    path: Assets/Scenes/Test/ConnectTest.unity
-    guid: df199f38b4f22ea4c89c6264e86c4b0b
+    path: Assets/Scenes/Stages/TestStageDaruma.unity
+    guid: 7c8be3277a49540458dd07938120bbe9
   - enabled: 1
     path: Assets/Scenes/Test/GunfightTest.unity
     guid: c63654cd0a2f2194dbf58c64f3591d6f
+  - enabled: 1
+    path: Assets/Scenes/Stages/TestStage.unity
+    guid: 150544318181549468833e2175e500f7
   - enabled: 1
     path: Assets/Scenes/SampleScene.unity
     guid: 99c9720ab356a0642a771bea13969a05

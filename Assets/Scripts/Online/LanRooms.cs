@@ -121,8 +121,11 @@ public class LanFinder : IDisposable
     readonly Dictionary<string, (LanRoom room, double time)> found = new Dictionary<string, (LanRoom, double)>();
     double nextQuery;
 
-    /// <summary>今見つかっている部屋。</summary>
-    public List<LanRoom> Rooms => found.Values.Select(f => f.room).OrderBy(r => r.Address).ToList();
+    /// <summary>
+    /// 今見つかっている部屋。有線とWi-Fiの両方につないだPCなどは、別のアドレスから同じ部屋の返事が来るので、名前が同じなら1つにまとめる。
+    /// </summary>
+    public List<LanRoom> Rooms => found.Values.Select(f => f.room).OrderBy(r => r.Address)
+        .GroupBy(r => r.Name).Select(g => g.First()).ToList();
 
     /// <summary>毎フレーム呼ぶ。</summary>
     public void Poll()
@@ -148,35 +151,51 @@ public class LanFinder : IDisposable
 
     /// <summary>
     /// 呼びかける先。スマホがテザリングの親のときなど、255.255.255.255だけでは届かないことがあるので、
-    /// それぞれのネットワークの全員あて(末尾255)にも送る。
+    /// それぞれのネットワークの全員あてにも送る。マスクが/24とは限らないので、実際のマスクから求める。
+    /// 同じ宛先には1回だけ送る。
     /// </summary>
     static IEnumerable<IPAddress> Targets()
     {
+        var sent = new HashSet<IPAddress> { IPAddress.Broadcast };
         yield return IPAddress.Broadcast;
-        foreach (var address in LocalAddresses())
+        foreach (var (address, mask) in LocalAddresses())
         {
-            var bytes = address.GetAddressBytes();
+            var a = address.GetAddressBytes();
+            var m = mask?.GetAddressBytes();
+            var bytes = (byte[])a.Clone();
+            for (int i = 0; i < 4; i++) bytes[i] = m == null ? (i == 3 ? (byte)255 : a[i]) : (byte)(a[i] | ~m[i]);
+            var target = new IPAddress(bytes);
+            if (sent.Add(target)) yield return target;
+            // マスクが取れた場合も、昔ながらの末尾255にも念のため送る
+            bytes = (byte[])a.Clone();
             bytes[3] = 255;
-            yield return new IPAddress(bytes);
+            var legacy = new IPAddress(bytes);
+            if (sent.Add(legacy)) yield return legacy;
         }
     }
 
-    /// <summary>この端末のアドレス。調べられない端末では空。</summary>
-    static List<IPAddress> LocalAddresses()
+    /// <summary>この端末のアドレスとマスク。調べられない端末では空。</summary>
+    static List<(IPAddress address, IPAddress mask)> LocalAddresses()
     {
         try
         {
             return NetworkInterface.GetAllNetworkInterfaces()
-                .Where(n => n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+                .Where(n => n.NetworkInterfaceType != NetworkInterfaceType.Loopback && n.OperationalStatus == OperationalStatus.Up)
                 .SelectMany(n => n.GetIPProperties().UnicastAddresses)
-                .Select(a => a.Address)
-                .Where(a => a.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a))
+                .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(a.Address))
+                .Select(a => (a.Address, MaskOf(a)))
                 .ToList();
         }
         catch (Exception e) when (e is NetworkInformationException || e is NotSupportedException || e is NotImplementedException)
         {
-            return new List<IPAddress>();
+            return new List<(IPAddress, IPAddress)>();
         }
+    }
+
+    static IPAddress MaskOf(UnicastIPAddressInformation info)
+    {
+        try { return info.IPv4Mask; }
+        catch (Exception e) when (e is NotSupportedException || e is NotImplementedException) { return null; }
     }
 
     public void Dispose() => socket.Dispose();

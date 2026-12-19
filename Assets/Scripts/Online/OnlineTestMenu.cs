@@ -25,10 +25,10 @@ public class OnlineTestMenu : MonoBehaviour
 
     void Awake()
     {
-        if (PhoneVR.IsDevice) // スマホは、だるまとして入るだけ
+        if (PhoneVR.IsDevice) // スマホは、タイトルの見つめて選ぶ画面から入る
         {
-            gameObject.AddComponent<PhoneJoinMenu>();
             enabled = false;
+            GameScenes.Load(GameScenes.Title);
             return;
         }
         session = OnlineSession.Ensure();
@@ -182,7 +182,7 @@ public class OnlineTestMenu : MonoBehaviour
         foreach (var player in players) GUILayout.Label($"　{Name(player.Id)}　往復 {player.RoundTripMs} ミリ秒");
     }
 
-    static string Name(byte id) => id == Messages.VRPlayerId ? "VR" : $"{id + 1}P";
+    public static string Name(byte id) => id == Messages.VRPlayerId ? "VR" : $"{id + 1}P";
 
     public static string Describe(OnlineClient client) => client.State switch
     {
@@ -202,7 +202,7 @@ public class OnlineTestMenu : MonoBehaviour
     };
 
     static string localAddresses;
-    static string LocalAddresses() => localAddresses ??= string.Join(", ", NetworkInterface.GetAllNetworkInterfaces()
+    public static string LocalAddresses() => localAddresses ??= string.Join(", ", NetworkInterface.GetAllNetworkInterfaces()
         .Where(n => n.OperationalStatus == OperationalStatus.Up && n.GetIPProperties().GatewayAddresses.Count > 0)
         .SelectMany(n => n.GetIPProperties().UnicastAddresses)
         .Where(a => a.Address.AddressFamily == AddressFamily.InterNetwork)

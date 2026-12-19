@@ -9,15 +9,43 @@ public class Cover : MonoBehaviour
 
     public bool BlocksBullets => blocksBullets;
 
-    [Tooltip("何発当たると壊れるか。0なら壊れない")]
+    [Tooltip("何発当たると壊れるか。0なら壊れない。だるまさんがころんだでは、VRの弾で壊れる")]
     [SerializeField] int durability;
     int damage;
     GameObject cracks; // ひびをまとめる入れ物
 
-    /// <summary>pointに弾が1発当たった。耐久がなくなると壊れて消え、裏に隠れていたキャラはよろける。</summary>
+    /// <summary>弾で壊れるか。</summary>
+    public bool IsBreakable => durability > 0;
+
+    /// <summary>あと何発で壊れるか。壊れない・もう壊れたときは0。</summary>
+    public int Remaining => IsBreakable && gameObject.activeSelf ? durability - damage : 0;
+
+    /// <summary>隠れきったキャラ(足元がfeet)の前にある遮蔽物の、そのキャラの前の部分。なければaimをそのまま返す。だるまの強化弾が向かう所。</summary>
+    public static Vector3 InFrontOf(Vector3 feet, Vector3 aim)
+    {
+        Cover nearest = null;
+        float best = ConcealReach;
+        foreach (var cover in FindObjectsByType<Cover>()) // 壊れた遮蔽物(非アクティブ)は入らない
+        {
+            float distance = Vector3.Distance(cover.Bounds.ClosestPoint(feet), feet);
+            if (distance > best) continue;
+            nearest = cover;
+            best = distance;
+        }
+        if (nearest == null) return aim;
+        var bounds = nearest.Bounds;
+        var point = bounds.ClosestPoint(feet);
+        point.y = bounds.center.y;
+        return point;
+    }
+
+    /// <summary>この距離(m)以内の遮蔽物の裏で、隠れきれる(DisplayCharacter.IsConcealed)。</summary>
+    public const float ConcealReach = 2.5f;
+
+    /// <summary>pointに弾が1発当たった。耐久がなくなると壊れて消え、前にいたキャラはよろける(ガンファイトは隠れていたキャラだけ、だるまさんがころんだは全員)。</summary>
     public void TakeHit(Vector3 point)
     {
-        if (durability <= 0) return;
+        if (durability <= 0 || !gameObject.activeSelf) return; // 壊れた後に届いた知らせは無視する
         damage++;
         if (damage < durability)
         {
@@ -26,7 +54,7 @@ public class Cover : MonoBehaviour
             return;
         }
         foreach (var character in FindObjectsByType<DisplayCharacter>())
-            if (character.IsHidingBehind(this)) character.Stagger();
+            if (character.IsStaggeredBy(this)) character.Stagger();
         ClearCracks();
         gameObject.SetActive(false);
     }
@@ -108,11 +136,21 @@ public class Cover : MonoBehaviour
 
     public Bounds Bounds => GetComponent<Collider>().bounds;
 
-    /// <summary>上から見た四角形(中心・向き・大きさ)。箱でなければ、ワールドの軸に沿った範囲。</summary>
-    public (Vector3 center, Quaternion rotation, Vector3 size) Footprint =>
-        TryGetComponent<BoxCollider>(out var box)
-            ? (transform.TransformPoint(box.center), transform.rotation, Vector3.Scale(box.size, transform.lossyScale))
-            : (Bounds.center, Quaternion.identity, Bounds.size);
+    /// <summary>
+    /// 上から見た四角形(中心・向き・大きさ)。
+    /// 箱で、縦にまっすぐ立っている(横向きに回しただけ)なら、その向きの四角形。
+    /// それ以外(傾いている・箱でない)は、ワールドの軸に沿った範囲。向きや大きさを取り違えて、避け損ねないように。
+    /// </summary>
+    public (Vector3 center, Quaternion rotation, Vector3 size) Footprint
+    {
+        get
+        {
+            if (TryGetComponent<BoxCollider>(out var box) && Vector3.Dot(transform.up, Vector3.up) > 0.999f)
+                return (transform.TransformPoint(box.center), Quaternion.Euler(0f, transform.eulerAngles.y, 0f),
+                    Vector3.Scale(box.size, transform.lossyScale));
+            return (Bounds.center, Quaternion.identity, Bounds.size);
+        }
+    }
 
     /// <summary>forwardの向きに進んできたときに隠れる場所(手前側)。standoffは面からの距離。</summary>
     public Vector3 HidePoint(Vector3 forward, float standoff)

@@ -5,8 +5,10 @@ using UnityEngine.SceneManagement;
 public static class GameScenes
 {
     public const string Title = "Assets/Scenes/Title.unity";
-    public const string Daruma = "Assets/Scenes/Test/ConnectTest.unity";
+    /// <summary>ダルマ(オンラインも)。TestStageの上に組む。Tools/Connect/Create TestStage Daruma Sceneで作る。</summary>
+    public const string Daruma = "Assets/Scenes/Stages/TestStageDaruma.unity";
     public const string Gunfight = "Assets/Scenes/Test/GunfightTest.unity";
+    public const string TestStage = "Assets/Scenes/Stages/TestStage.unity";
     public const string OnlineTest = "Assets/Scenes/Test/OnlineTest.unity";
 
     public static void Load(string path)

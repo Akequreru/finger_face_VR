@@ -18,13 +18,48 @@ public class RemoteHand : MonoBehaviour
     VRTarget target; // この端末がVRのときだけ
     float untargetableUntil;
 
+    /// <summary>プレイヤーID。</summary>
+    public byte Id { get; private set; }
+
+    /// <summary>体などの見た目(だるまの目の映像で、隠れている人を映さないのに使う)。</summary>
+    public Renderer[] Renderers => renderers;
+
+    /// <summary>だるまが狙う点。</summary>
+    public Vector3 AimPosition
+    {
+        get
+        {
+            var aim = transform.Find("AimPoint");
+            return aim != null ? aim.position : transform.position;
+        }
+    }
+
+    /// <summary>だるまの画面に映らないか。隠れきっているか、目が疲れていて姿を見せていない(撃っていない・出ていない)とき。だいたい。</summary>
+    public bool HiddenFromVR(bool tired) => !IsAlive || states.Latest.Concealed || (tired && !states.Latest.Exposed);
+
     /// <summary>場に出ているか。</summary>
     public bool IsAlive => !states.IsEmpty && states.Latest.Alive;
+
+    /// <summary>この端末がVRのとき、バレているか。</summary>
+    public bool IsRevealed => target != null && target.IsRevealed;
+
+    /// <summary>この端末がVRのとき、狙う相手としての姿。ほかの端末ではnull。</summary>
+    public VRTarget Target => target;
+
+    /// <summary>だるまの強化弾の見た目が追いかける所。隠れきったら、その人の前の遮蔽物。やられたらnull(だるまの端末の弾も、そこで見失う)。</summary>
+    public Vector3? HomingPoint()
+    {
+        if (!IsAlive) return null;
+        var aim = transform.Find("AimPoint");
+        Vector3 point = aim != null ? aim.position : transform.position;
+        return states.Latest.Concealed ? Cover.InFrontOf(transform.position, point) : point;
+    }
 
     /// <summary>見た目をsourceから写して作る。hittableなら、この端末の弾が当たる判定も写す(ガンファイト)。</summary>
     public static RemoteHand Create(byte id, GameObject source, Color color, bool hittable = false)
     {
         var remote = new GameObject($"RemoteHand{id + 1}").AddComponent<RemoteHand>();
+        remote.Id = id;
         foreach (var name in new[] { "Body", "Head", "Gun", "AimPoint" })
         {
             var original = source.transform.Find(name);
@@ -54,7 +89,7 @@ public class RemoteHand : MonoBehaviour
     }
 
     /// <summary>この端末がVRのとき、狙える相手にする。</summary>
-    public void MakeTarget(Color color, Action onHit, Action onSpotted)
+    public void MakeTarget(Color color, Action onHit)
     {
         gameObject.SetActive(false); // 設定し終わってから動き出すように
         target = gameObject.AddComponent<VRTarget>();
@@ -62,7 +97,6 @@ public class RemoteHand : MonoBehaviour
         target.renderers = new[] { transform.Find("Body").GetComponent<Renderer>(), transform.Find("Head").GetComponent<Renderer>() };
         target.normalColor = color;
         target.onHit.AddListener(() => Report(onHit));
-        target.onSpotted.AddListener(() => Report(onSpotted));
         target.enabled = false;
         gameObject.SetActive(true);
     }
@@ -106,7 +140,12 @@ public class RemoteHand : MonoBehaviour
         if (target != null)
         {
             target.ReportedMoving = latest.Moving;
+            target.IsHiding = latest.Hiding;
+            target.IsConcealed = latest.Alive && latest.Concealed;
             target.enabled = latest.Alive && !latest.Concealed && Time.time >= untargetableUntil;
+            var turn = DarumaTurnController.Current;
+            target.IsUnseen = turn != null && turn.IsTired && !target.IsSeenWhileTired(latest.Exposed);
+            if (!latest.Alive) target.SetRevealed(false); // やられたら、バレていたのも消える
         }
 
         var (from, to, rate) = states.Sample(Time.realtimeSinceStartupAsDouble);
@@ -117,8 +156,8 @@ public class RemoteHand : MonoBehaviour
             Quaternion.Euler(0f, Mathf.LerpAngle(from.Yaw, to.Yaw, rate), 0f));
         pose.Apply(Mathf.Lerp(from.Height, to.Height, rate));
         gun.rotation = Quaternion.Slerp(from.Gun, to.Gun, rate);
-        // 隠れている相手は、VRにだけ映さない
-        Show(from.Alive && !(target != null && from.Concealed));
+        // 隠れている相手と、目が疲れて見えていない相手は、VRにだけ映さない
+        Show(from.Alive && !(target != null && (from.Concealed || target.IsUnseen)));
     }
 
     void Show(bool shown)

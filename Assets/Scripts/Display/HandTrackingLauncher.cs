@@ -40,21 +40,52 @@ public static class HandTrackingLauncher
 
         try
         {
-            process = Process.Start(new ProcessStartInfo
+            var info = new ProcessStartInfo
             {
                 FileName = python,
                 Arguments = $"-X utf8 hand_aim.py --no-window --parent-pid {Process.GetCurrentProcess().Id}",
                 WorkingDirectory = folder,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-            });
-            Debug.Log($"手の認識を起動しました(出力は {Path.Combine(folder, "auto_run.log")})");
+            };
+            if (Environment.OSVersion.Platform == PlatformID.Win32NT)
+            {
+                // ふつうに起動すると、Unityが開いているソケットをPythonが受け継ぎ、
+                // Unityが閉じてもPythonが終わるまでポート(部屋の7777・7778など)が空かない。
+                // シェル経由なら受け継がない
+                info.UseShellExecute = true;
+                info.WindowStyle = ProcessWindowStyle.Hidden;
+            }
+            else
+            {
+                info.UseShellExecute = false;
+                info.CreateNoWindow = true;
+            }
+            var log = Path.Combine(folder, "auto_run.log");
+            process = new Process { StartInfo = info, EnableRaisingEvents = true };
+            process.Exited += (sender, _) => ReportExit((Process)sender, log);
+            process.Start();
+            Debug.Log($"手の認識を起動しました(出力は {log})。初回は、カメラの許可を聞かれたら「許可」を押してください");
         }
         catch (Exception e)
         {
             Debug.LogWarning($"手の認識を起動できません: {e.Message}");
         }
 #endif
+    }
+
+    /// <summary>カメラを開けないなどで終わったとき、理由をConsoleに出す。別のスレッドから呼ばれる。</summary>
+    static void ReportExit(Process ended, string log)
+    {
+        try
+        {
+            if (ended.ExitCode == 0) return;
+            var text = File.Exists(log) ? File.ReadAllText(log).Trim() : "";
+            if (text.Length > 1500) text = "..." + text.Substring(text.Length - 1500);
+            Debug.LogError($"手の認識が止まりました(終了コード {ended.ExitCode})。直してから、もう一度再生してください\n{text}");
+        }
+        catch (Exception e)
+        {
+            Debug.LogWarning($"手の認識が止まりました。理由は {log} を見てください: {e.Message}");
+        }
     }
 
     static bool IsPortInUse(int port)

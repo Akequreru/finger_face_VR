@@ -16,8 +16,45 @@ public class PhoneVR : MonoBehaviour
     const float RecenterDelay = 0.5f; // 頭の向きが安定するまで待つ
 
     /// <summary>この端末はスマホか。PCでも、起動するときに -phonevr を付けると画面の確認ができる。</summary>
-    public static bool IsDevice { get; } =
-        Application.isMobilePlatform || Array.IndexOf(Environment.GetCommandLineArgs(), "-phonevr") >= 0;
+    public static bool IsDevice =>
+        Application.isMobilePlatform || CommandLine
+#if UNITY_EDITOR
+        || UnityEditor.EditorPrefs.GetBool(EditorKey) // エディタでは、メニュー Tools/Online/Phone VR Mode で切り替える
+        || IsPlayModeClone
+#endif
+        ;
+
+#if UNITY_EDITOR
+    /// <summary>
+    /// Multiplayer Play Modeの、複製エディタ(バーチャルプレイヤー)か。複製ならスマホVR役にする。
+    /// パッケージの有無に左右されないように、反射で調べる。パッケージがなければfalse。
+    /// </summary>
+    static bool IsPlayModeClone
+    {
+        get
+        {
+            try
+            {
+                foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    var type = assembly.GetType("Unity.Multiplayer.Playmode.CurrentPlayer");
+                    if (type == null) continue;
+                    if (type.GetProperty("IsMainEditor")?.GetValue(null) is bool main && !main) return true;
+                    if (type.GetMethod("ReadOnlyTags", Type.EmptyTypes)?.Invoke(null, null) is string[] tags
+                        && Array.IndexOf(tags, "phonevr") >= 0) return true;
+                    return false;
+                }
+            }
+            catch (Exception) { }
+            return false;
+        }
+    }
+#endif
+
+    static readonly bool CommandLine = Array.IndexOf(Environment.GetCommandLineArgs(), "-phonevr") >= 0;
+#if UNITY_EDITOR
+    public const string EditorKey = "FingerFaceVR.PhoneVRMode";
+#endif
 
     Transform rig;
     TextMesh info, notice;
@@ -47,18 +84,14 @@ public class PhoneVR : MonoBehaviour
         camera.rect = new Rect(0f, 0f, 1f, 1f);
         camera.stereoTargetEye = StereoTargetEyeMask.Both;
 
-        var driver = head.AddComponent<TrackedPoseDriver>();
-        driver.trackingType = TrackedPoseDriver.TrackingType.RotationOnly;
-        driver.ignoreTrackingState = true; // Cardboardは、追跡できているかどうかを送ってこない
-        driver.rotationInput = new InputActionProperty(
-            new InputAction("HeadRotation", binding: "<XRHMD>/centerEyeRotation", expectedControlType: "Quaternion"));
+        TrackHead(head);
 
         phone.info = MakeText(head.transform, 0.85f, 0.16f);
         phone.notice = MakeText(head.transform, 0.45f, 0.36f);
     }
 
     /// <summary>頭に付いて動く文字。heightは視界の中央からの高さ、sizeは文字の大きさ(どちらも3m先での値)。</summary>
-    static TextMesh MakeText(Transform head, float height, float size)
+    public static TextMesh MakeText(Transform head, float height, float size)
     {
         var text = new GameObject("PhoneVRText").AddComponent<TextMesh>();
         text.transform.SetParent(head, false);
@@ -72,41 +105,58 @@ public class PhoneVR : MonoBehaviour
         return text;
     }
 
+    /// <summary>カメラが頭の向きで回るようにする。</summary>
+    public static void TrackHead(GameObject head)
+    {
+        var driver = head.AddComponent<TrackedPoseDriver>();
+        driver.trackingType = TrackedPoseDriver.TrackingType.RotationOnly;
+        driver.ignoreTrackingState = true; // Cardboardは、追跡できているかどうかを送ってこない
+        driver.rotationInput = new InputActionProperty(
+            new InputAction("HeadRotation", binding: "<XRHMD>/centerEyeRotation", expectedControlType: "Quaternion"));
+    }
+
+    /// <summary>左右2つの画面(Cardboard)を始める。もう始まっていれば何もしない。</summary>
+    public static IEnumerator StartXR()
+    {
+        if (Manager == null || Manager.isInitializationComplete) yield break;
+        yield return Manager.InitializeLoader();
+        if (Manager.activeLoader == null) Debug.LogError("VRの表示を始められません");
+        else Manager.StartSubsystems();
+    }
+
+    /// <summary>
+    /// 毎フレーム呼ぶ。Cardboardの画面の歯車(ゴーグルのQRコードを読む)を扱い、
+    /// 左上の×かAndroidの「戻る」が押されたらtrue。recenterは3秒以上の長押しで呼ぶ。
+    /// </summary>
+    public static bool UpdateCardboard(Action recenter = null)
+    {
+        bool close = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame; // Androidの「戻る」
+        if (!IsCardboard) return close;
+        Api.UpdateScreenParams();
+        if (Api.HasNewDeviceParams()) Api.ReloadDeviceParams();
+        if (Api.IsGearButtonPressed) Api.ScanDeviceParams();
+        if (Api.IsTriggerHeldPressed) recenter?.Invoke();
+        return close || Api.IsCloseButtonPressed;
+    }
+
     IEnumerator Start()
     {
-        if (Manager != null && !Manager.isInitializationComplete)
-        {
-            yield return Manager.InitializeLoader();
-            if (Manager.activeLoader == null) Debug.LogError("VRの表示を始められません");
-            else Manager.StartSubsystems();
-        }
+        yield return StartXR();
         yield return new WaitForSecondsRealtime(RecenterDelay);
         Recenter();
     }
 
     /// <summary>今向いている方を、フィールドに背中を向けた向きにする。</summary>
-    void Recenter() => rig.rotation = Quaternion.Euler(0f, -transform.localEulerAngles.y, 0f);
-
-    /// <summary>普通の画面に戻す。部屋を選ぶ間は、画面を指で触るため。</summary>
-    public static void ShowFlat()
+    void Recenter()
     {
-        if (Manager == null || !Manager.isInitializationComplete) return;
-        Manager.StopSubsystems();
-        Manager.DeinitializeLoader();
+        var anchor = GetComponent<DarumaTurnController>()?.fieldAnchor; // フィールドの方を向いている
+        float away = anchor != null ? anchor.eulerAngles.y + 180f : 0f;
+        rig.rotation = Quaternion.Euler(0f, away - transform.localEulerAngles.y, 0f);
     }
 
     void Update()
     {
         (info.text, notice.text) = texts();
-        bool leave = Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame; // Androidの「戻る」
-        if (IsCardboard)
-        {
-            Api.UpdateScreenParams();
-            if (Api.HasNewDeviceParams()) Api.ReloadDeviceParams();
-            if (Api.IsGearButtonPressed) Api.ScanDeviceParams();
-            if (Api.IsTriggerHeldPressed) Recenter();
-            leave |= Api.IsCloseButtonPressed;
-        }
-        if (leave) OnlineSession.Leave();
+        if (UpdateCardboard(Recenter)) OnlineSession.Leave();
     }
 }

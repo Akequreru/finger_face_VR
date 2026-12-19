@@ -82,6 +82,6 @@ public class DisplayLives : MonoBehaviour
             ScaleMode.StretchToFill, true, 0f, new Color(1f, 0f, 0f, 0.45f * left), 0f, 0f);
         style.alignment = TextAnchor.MiddleCenter;
         style.fontSize = Screen.height / 10;
-        GUI.Label(new Rect(0, 0, size.x, size.y), "見られた！", style);
+        GUI.Label(new Rect(0, 0, size.x, size.y), "撃たれた！", style);
     }
 }

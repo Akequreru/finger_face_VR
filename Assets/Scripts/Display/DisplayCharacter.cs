@@ -26,8 +26,28 @@ public class DisplayCharacter : MonoBehaviour
     /// <summary>撃ったとき。引数は飛び始めた弾。後でGameManagerが受け取る。</summary>
     public event Action<Bullet> Shot;
 
-    /// <summary>遮蔽物の裏でしゃがみきって、止まっている。VRからは見えない扱いにする。</summary>
-    public bool IsConcealed => IsAlive && IsHiding && !IsMoving && crouch >= 1f && CoverAhead(transform.forward, 2.5f) != null;
+    /// <summary>遮蔽物の裏でしゃがみきって、止まっている。VRからは見えない扱いにする。遮蔽物を壊された後しばらくは、隠れきれない。</summary>
+    public bool IsConcealed => IsAlive && IsHiding && !IsMoving && !IsExposed && crouch >= 1f && CoverAhead(transform.forward, Cover.ConcealReach) != null
+        && !IsBehindClosedUmbrella;
+
+    /// <summary>グーを出していて、だるまから見逃してもらえるか。閉じている傘の裏では、グーを出していても見つかる。</summary>
+    public bool IsHidingFromVR => IsHiding && !IsBehindClosedUmbrella;
+
+    /// <summary>前の近く(隠れきれる距離)に、閉じている傘がある。閉じた傘は隠れる場所にならない。</summary>
+    public bool IsBehindClosedUmbrella
+    {
+        get
+        {
+            foreach (var umbrella in AlternateObjectVisibility.All)
+            {
+                if (!umbrella.ShowsClosed) continue;
+                var to = Flat(umbrella.Shown.transform.position - transform.position);
+                if (to.magnitude <= Cover.ConcealReach && Vector3.Angle(transform.forward, to) < ClosedUmbrellaAngle) return true;
+            }
+            return false;
+        }
+    }
+    const float ClosedUmbrellaAngle = 60f; // 前のこの角度以内にある傘を、裏に隠れている傘とみなす
 
     /// <summary>ガンファイトモードか。移動は隣の遮蔽物まで、隠れるのはその場で、弾は目の高さから飛ぶ。</summary>
     public bool IsDuel => duelist != null;
@@ -35,15 +55,28 @@ public class DisplayCharacter : MonoBehaviour
 
     /// <summary>遮蔽物が壊れて棒立ちになっている。移動も隠れることもできない。</summary>
     public bool IsStaggered => Time.time < staggerUntil;
-    [Tooltip("遮蔽物が壊れたときに棒立ちになる秒数")]
+    [Tooltip("遮蔽物が壊れたときに棒立ちになる秒数(ガンファイト)")]
     [SerializeField] float staggerSeconds = 1f;
+    [Tooltip("だるまさんがころんだで、VRの弾で遮蔽物が壊れたときに棒立ちになる秒数。VRは壊したあと、次に撃てるまでに1.5秒ほどかかるので、それより長くする")]
+    [SerializeField] float darumaStaggerSeconds = 2f;
     float staggerUntil;
 
-    public bool IsHidingBehind(Cover cover) => IsAlive && IsHiding && CoverAhead(transform.forward, 2.5f) == cover;
+    /// <summary>だるまさんがころんだで、遮蔽物を壊されてから、隠れきれずVRから必ず見える間。よろけている間も含む。</summary>
+    public bool IsExposed => Time.time < exposedUntil;
+    [Tooltip("だるまさんがころんだで、遮蔽物を壊されてよろけ始めてから、この秒数は隠れきれず、VRから必ず見える(目が疲れていても)。よろける秒数より長くする")]
+    [SerializeField] float darumaExposedSeconds = 5f;
+    float exposedUntil;
+
+    /// <summary>coverが壊れたら、よろけるか。ガンファイトは裏に隠れている人だけ、だるまさんがころんだは、グーに関係なく前にいる人全員</summary>
+    public bool IsStaggeredBy(Cover cover) =>
+        IsAlive && (IsHiding || !IsDuel) && CoverAhead(transform.forward, Cover.ConcealReach) == cover;
+
+    public bool IsHidingBehind(Cover cover) => IsAlive && IsHiding && CoverAhead(transform.forward, Cover.ConcealReach) == cover;
 
     public void Stagger()
     {
-        staggerUntil = Time.time + staggerSeconds;
+        staggerUntil = Time.time + (IsDuel ? staggerSeconds : darumaStaggerSeconds);
+        if (!IsDuel) exposedUntil = Time.time + Mathf.Max(darumaExposedSeconds, darumaStaggerSeconds);
         IsHiding = false;
         heading = null;
         path.Clear();
@@ -71,6 +104,29 @@ public class DisplayCharacter : MonoBehaviour
 
     [Tooltip("左右に遮蔽物がないときに、一度の指示で動く距離(m)。ガンファイトのみ")]
     [SerializeField] float sideStep = 3f;
+
+    [Header("段差")]
+    [Tooltip("階段などで、一度に上れる段差の高さ(m)。これより高い所へは、足元の床とはみなさない")]
+    [SerializeField] float stepHeight = 1.0f;
+    [Tooltip("足元の床が下がったとき、この距離(m)までは降りる。それより深い所は床がないとみなす")]
+    [SerializeField] float dropHeight = 1.5f;
+    [SerializeField] float groundSpeed = 8f; // m/秒。足元の床の高さへ合わせる速さ
+
+    [Header("覗く")]
+    [Tooltip("立っていて、目の前に目より高い遮蔽物があるとき、体を横に傾けられる最大の角度(度)")]
+    [SerializeField] float leanAngle = 35f;
+    [SerializeField] float leanSpeed = 150f; // 度/秒
+    [Tooltip("遮蔽物の端から、さらにこれだけ離れるまで頭を出す(m)")]
+    [SerializeField] float leanMargin = 0.3f;
+    [Tooltip("この距離(m)以内の遮蔽物を、目の前にあるとみなす")]
+    [SerializeField] float leanReach = 4f;
+    [Tooltip("傾けるだけでは足りない広い遮蔽物のために、体ごと横へずらせる最大の距離(m)")]
+    [SerializeField] float leanShift = 2.5f;
+    [SerializeField] float shiftSpeed = 3f; // m/秒
+    bool wasHiding;
+    float hideLean, hideShift; // 隠れ始めたときの傾き・ずれ(大きさ)
+    float lean;  // 今、右へ何度傾いているか(左は負)
+    float shift; // 今、右へ何mずれているか(左は負)。位置そのものは動かさず、姿勢として見た目と当たり判定をずらす
 
     bool reloadPose; // 銃をリロードの形にしている
     Vector3 gunRest;
@@ -137,7 +193,10 @@ public class DisplayCharacter : MonoBehaviour
         path.Clear();
         IsHiding = false;
         staggerUntil = 0f;
+        exposedUntil = 0f;
         pan = 0f;
+        lean = 0f;
+        shift = 0f;
         crouch = 0f;
         recoil = 0f;
         Crouch();
@@ -247,7 +306,10 @@ public class DisplayCharacter : MonoBehaviour
         path.Clear();
         if (IsDuel) return; // その場でしゃがむ
         var cover = NearestCover();
-        if (cover != null) WalkTo(cover);
+        // すでにその遮蔽物の裏にいるなら、歩かずにその場でしゃがむ(体を出していても、傾きとずれが戻るだけ)
+        if (cover == null || Flat(HidePoint(cover) - transform.position).magnitude < 0.5f) return;
+        CommitShift(); // 離れた遮蔽物へ行くなら、出ている位置から歩き出す
+        WalkTo(cover);
     }
 
     /// <summary>
@@ -278,8 +340,7 @@ public class DisplayCharacter : MonoBehaviour
         for (float distance = sideStep; distance > 0.3f; distance -= 0.25f)
         {
             var goal = transform.position + direction * distance;
-            if (!Physics.Raycast(goal + direction * bodyRadius + Vector3.up, Vector3.down, 2f,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue; // 床の外
+            if (!HasFloor(goal + direction * bodyRadius)) continue; // 床の外
             path.Clear();
             path.Enqueue(goal);
             return;
@@ -324,7 +385,8 @@ public class DisplayCharacter : MonoBehaviour
         int side = heading.Value;
         var direction = side == 0 ? transform.forward : transform.right * side;
         float step = walkSpeed * Time.deltaTime;
-        var cover = CoverAhead(direction, step + bodyRadius);
+        // 避けている間は、余裕を持って抜けるまで続ける(形が不規則な遮蔽物で、避ける・進むを繰り返してガタつかないように)
+        var cover = CoverAhead(direction, step + bodyRadius, dodge.HasValue ? DodgeClearance : 0f);
         if (cover == null) dodge = null;
         else if (!dodge.HasValue) dodge = DodgeDirection(side, cover);
 
@@ -342,8 +404,7 @@ public class DisplayCharacter : MonoBehaviour
         }
         var next = transform.position + move * step;
         bool reachedCenter = side == 0 && center.HasValue && Flat(center.Value - next).magnitude < 1.5f;
-        if (reachedCenter || !Physics.Raycast(next + move * bodyRadius + Vector3.up, Vector3.down, 2f,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        if (reachedCenter || !HasFloor(next + move * bodyRadius))
         {
             heading = null;
             return;
@@ -356,6 +417,106 @@ public class DisplayCharacter : MonoBehaviour
         }
         else transform.position = next;
     }
+
+    /// <summary>
+    /// 体をずらした状態から歩き出すとき、ずれた分を実際の位置にする。
+    /// そうしないと、見た目が一度中心へ戻ってから進むことになる。
+    /// 遮蔽物の裏でしゃがむだけのときは、遮蔽物の裏に戻るので、位置にはしない(呼ばない)。
+    /// </summary>
+    void CommitShift()
+    {
+        if (Mathf.Approximately(shift, 0f)) return;
+        var moved = transform.position + transform.right * shift;
+        if (!HasFloor(moved)) return; // 床の外
+        transform.position = moved;
+        shift = 0f; // 見た目の位置は変わらない(位置に移した分、ずれを0にする)
+        pose.Apply(Height, lean, 0f);
+    }
+
+    /// <summary>
+    /// 立っていて、目の前に目より高い遮蔽物があるとき、遮蔽物の端が近い側へ体を傾けて、視界を確保する。
+    /// しゃがんでいるとき、動いているときは傾けない(傾いていれば戻る)。
+    /// 位置は動かさず、立つ・しゃがむと同じ姿勢の変化(BodyPose)なので、移動や隠れる動きと重ならない。
+    /// </summary>
+    void UpdateLean()
+    {
+        var target = IsHiding || IsMoving || IsStaggered ? Vector2.zero : LeanTarget();
+        // 隠れ始めたときの傾き・ずれを覚え、しゃがむのと同じ時間でちょうど0になるように戻す
+        if (IsHiding && !wasHiding) (hideLean, hideShift) = (Mathf.Abs(lean), Mathf.Abs(shift));
+        wasHiding = IsHiding;
+        // 走り出すときは、視点が急に動かないように、出るときの1.5倍で戻す
+        float leanStep = (IsHiding ? hideLean / crouchSeconds : Mathf.Abs(target.x) < Mathf.Abs(lean) ? 1.5f * leanSpeed : leanSpeed) * Time.deltaTime;
+        float shiftStep = (IsHiding ? hideShift / crouchSeconds : Mathf.Abs(target.y) < Mathf.Abs(shift) ? 1.5f * shiftSpeed : shiftSpeed) * Time.deltaTime;
+        lean = Mathf.MoveTowards(lean, target.x, leanStep);
+        float next = Mathf.MoveTowards(shift, target.y, shiftStep);
+        if (Mathf.Abs(next) > Mathf.Abs(shift)) // ずれていく向きだけ、横が空いているか調べる
+        {
+            var direction = transform.right * Mathf.Sign(next);
+            // 体は見た目だけずれるので、横にすぐ遮蔽物があるときだけ止める(細めの球で調べる)
+            if (Physics.SphereCast(transform.position + Vector3.up * 0.6f, 0.2f, direction, out var side, Mathf.Abs(next) + 0.2f)
+                && side.collider.TryGetComponent<Cover>(out _))
+                return;
+        }
+        shift = next;
+    }
+
+    /// <summary>
+    /// 傾けない姿勢から前を見て、目の高さより高い遮蔽物にふさがれていたら、その端を越えるための(傾き(度), ずらす距離(m))。
+    /// 端が近い側へ。まず傾け、傾きの最大で足りない分を体ごとずらす。ふさがれていなければ(0, 0)。
+    /// 傾けている間も元の姿勢で調べるので、出たとたんに戻ることはない。
+    /// </summary>
+    Vector2 LeanTarget()
+    {
+        var eye = eyeCamera.transform;
+        var origin = transform.position + Vector3.up * (eye.position.y - transform.position.y); // 体の真上
+        Cover blocker = null;
+        float nearest = float.MaxValue;
+        foreach (var hit in Physics.RaycastAll(origin, eye.forward, leanReach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.collider.transform.IsChildOf(transform) || !hit.collider.TryGetComponent<Cover>(out var cover)) continue;
+            if (cover.Bounds.max.y <= origin.y || hit.distance >= nearest) continue;
+            (blocker, nearest) = (cover, hit.distance);
+        }
+        if (blocker == null) return Vector2.zero;
+
+        // 遮蔽物を横(自分の右向き)に見た広がり。中心は体から見てどれだけ右か
+        var bounds = blocker.Bounds;
+        var right = transform.right;
+        float half = Mathf.Abs(right.x) * bounds.extents.x + Mathf.Abs(right.z) * bounds.extents.z;
+        float middle = Vector3.Dot(bounds.center - origin, right);
+        float toRight = middle + half + leanMargin; // 右の端を越えるまで
+        float toLeft = half - middle + leanMargin;  // 左の端を越えるまで
+        float arm = Mathf.Max(Vector3.Distance(eye.position, transform.position), 0.5f); // 足元から頭までの長さ
+        float reach = arm * Mathf.Sin(leanAngle * Mathf.Deg2Rad); // 最大まで傾けたとき、頭が出る距離
+        Vector2 Lean(float distance) => new Vector2(
+            Mathf.Min(Mathf.Asin(Mathf.Clamp01(distance / arm)) * Mathf.Rad2Deg, leanAngle),
+            Mathf.Clamp(distance - reach, 0f, leanShift));
+        return toRight < toLeft ? Lean(toRight) : -Lean(toLeft);
+    }
+
+    /// <summary>
+    /// 足元の床の高さに合わせる。階段などを上り下りできる。
+    /// 遮蔽物の上は床とみなさない。見つからなければ今の高さのまま。
+    /// </summary>
+    void FollowGround()
+    {
+        var from = transform.position + Vector3.up * stepHeight;
+        float groundY = float.NegativeInfinity;
+        foreach (var hit in Physics.RaycastAll(from, Vector3.down, stepHeight + dropHeight, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+        {
+            if (hit.collider.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<Cover>() != null) continue;
+            if (hit.point.y > groundY) groundY = hit.point.y;
+        }
+        if (float.IsNegativeInfinity(groundY)) return;
+        var position = transform.position;
+        position.y = Mathf.MoveTowards(position.y, groundY, groundSpeed * Time.deltaTime);
+        transform.position = position;
+    }
+
+    /// <summary>そこに足を置ける床があるか。上り段差の上と、下り段差の下まで調べる(階段で、床がないと間違えて止まらないように)。</summary>
+    bool HasFloor(Vector3 point) =>
+        Physics.Raycast(point + Vector3.up * (stepHeight + 0.3f), Vector3.down, stepHeight + 0.3f + dropHeight,
+            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
 
     void FaceCenter()
     {
@@ -410,10 +571,13 @@ public class DisplayCharacter : MonoBehaviour
 
     static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
 
-    Cover CoverAhead(Vector3 direction, float distance)
+    /// <summary>避けている間、遮蔽物からさらに離れて抜けるまでの余裕(m)。</summary>
+    const float DodgeClearance = 0.3f;
+
+    Cover CoverAhead(Vector3 direction, float distance, float extra = 0f)
     {
         // 体より少し太い球を、腰の高さで進む先へ飛ばして調べる
-        foreach (var hit in Physics.SphereCastAll(transform.position + Vector3.up * 0.6f, bodyRadius + 0.05f, direction, distance))
+        foreach (var hit in Physics.SphereCastAll(transform.position + Vector3.up * 0.6f, bodyRadius + 0.05f + extra, direction, distance))
             if (hit.collider.TryGetComponent<Cover>(out var cover)) return cover;
         return null;
     }
@@ -451,14 +615,18 @@ public class DisplayCharacter : MonoBehaviour
     void Update()
     {
         if (!IsAlive) return;
+        if (IsMoving && !IsHiding) CommitShift(); // 隠れる動きは、SetHidingで必要なときだけ
         ContinueWalking();
         FollowPath();
+        FollowGround();
+        UpdateLean();
         recoil = Mathf.MoveTowards(recoil, 0f, Time.deltaTime / recoilRecoverSeconds);
         Crouch();
         var turn = Quaternion.Euler(0f, pan, 0f);
-        gun.localPosition = turn * (BodyPose.Lowered(gunRest, Height) + Vector3.back * (recoilDistance * recoil));
+        var slide = Vector3.right * shift; // ずれは、視点が回っても横のまま
+        gun.localPosition = turn * (BodyPose.Tilt(lean) * BodyPose.Lowered(gunRest, Height) + Vector3.back * (recoilDistance * recoil)) + slide;
         var eye = eyeCamera.transform; // 位置はCrouchが毎コマ戻すので、ここで回した位置にする
-        eye.localPosition = turn * eye.localPosition;
+        eye.localPosition = turn * (eye.localPosition - slide) + slide;
         eye.localRotation = turn;
     }
 
@@ -503,6 +671,6 @@ public class DisplayCharacter : MonoBehaviour
     void Crouch()
     {
         crouch = Mathf.MoveTowards(crouch, IsHiding ? 1f : 0f, Time.deltaTime / crouchSeconds);
-        pose.Apply(Height);
+        pose.Apply(Height, lean, shift);
     }
 }

@@ -20,11 +20,16 @@ public static class CoverPath
                 local = new Bounds(Vector3.zero, new Vector3(o.size.x + radius * 2, 1f, o.size.z + radius * 2)),
             };
             walls.Add(wall);
+        }
+        // 角を経由点にする。ほかの遮蔽物の中に入ってしまう角は、通れないので使わない(並んだ幅広の遮蔽物で、角が隣の中に入るため)
+        foreach (var wall in walls)
             foreach (var x in new[] { -1f, 1f })
                 foreach (var z in new[] { -1f, 1f })
-                    points.Add(wall.center + wall.rotation * new Vector3(x * (wall.local.extents.x + 0.05f), 0f,
-                        z * (wall.local.extents.z + 0.05f)));
-        }
+                {
+                    var corner = wall.center + wall.rotation * new Vector3(x * (wall.local.extents.x + 0.05f), 0f,
+                        z * (wall.local.extents.z + 0.05f));
+                    if (!Inside(corner, walls)) points.Add(corner);
+                }
 
         // ダイクストラ法
         var distance = new float[points.Count];
@@ -59,6 +64,16 @@ public static class CoverPath
         public Vector3 center;
         public Quaternion rotation;
         public Bounds local; // 中心と向きを原点にした範囲
+    }
+
+    static bool Inside(Vector3 point, List<Wall> walls)
+    {
+        foreach (var wall in walls)
+        {
+            var local = Quaternion.Inverse(wall.rotation) * (point - wall.center);
+            if (Mathf.Abs(local.x) < wall.local.extents.x && Mathf.Abs(local.z) < wall.local.extents.z) return true;
+        }
+        return false;
     }
 
     static bool Clear(Vector3 from, Vector3 to, List<Wall> walls)
