@@ -73,7 +73,7 @@ public static class OnlineTestSceneBuilder
     public static void BuildAndLaunchOnPc()
     {
         if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-        if (BuildFor(PcVrTarget, PcVrPath, BuildOptions.None, ScenePath, GameScenes.Daruma)) LaunchOnPc();
+        if (BuildFor(PcVrTarget, PcVrPath, BuildOptions.None, GameScenes.Title, GameScenes.Daruma)) LaunchOnPc();
     }
 
     /// <summary>作ってあるアプリを、ビルドし直さずに起動する。複数起動もできる。</summary>
@@ -94,10 +94,10 @@ public static class OnlineTestSceneBuilder
     }
 
     static bool BuildWindows(BuildOptions options) =>
-        BuildFor(BuildTarget.StandaloneWindows64, ExePath, options, ScenePath, GameScenes.Daruma, GameScenes.Gunfight);
+        BuildFor(BuildTarget.StandaloneWindows64, ExePath, options, GameScenes.Title, GameScenes.Daruma, GameScenes.Gunfight, ScenePath);
 
     static bool BuildAndroid(BuildOptions options) =>
-        BuildFor(BuildTarget.Android, ApkPath, options, ScenePath, GameScenes.Daruma);
+        BuildFor(BuildTarget.Android, ApkPath, options, GameScenes.Title, GameScenes.Daruma); // スマホはタイトルから始める
 
     /// <summary>
     /// ビルド先をtargetに切り替えてからアプリを作り、元のビルド先に戻す。

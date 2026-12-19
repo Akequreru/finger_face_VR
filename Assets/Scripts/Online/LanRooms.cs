@@ -121,8 +121,11 @@ public class LanFinder : IDisposable
     readonly Dictionary<string, (LanRoom room, double time)> found = new Dictionary<string, (LanRoom, double)>();
     double nextQuery;
 
-    /// <summary>今見つかっている部屋。</summary>
-    public List<LanRoom> Rooms => found.Values.Select(f => f.room).OrderBy(r => r.Address).ToList();
+    /// <summary>
+    /// 今見つかっている部屋。有線とWi-Fiの両方につないだPCなどは、別のアドレスから同じ部屋の返事が来るので、名前が同じなら1つにまとめる。
+    /// </summary>
+    public List<LanRoom> Rooms => found.Values.Select(f => f.room).OrderBy(r => r.Address)
+        .GroupBy(r => r.Name).Select(g => g.First()).ToList();
 
     /// <summary>毎フレーム呼ぶ。</summary>
     public void Poll()
