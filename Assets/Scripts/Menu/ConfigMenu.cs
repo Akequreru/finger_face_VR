@@ -75,7 +75,8 @@ public class ConfigMenu : MonoBehaviour
         menu.Begin(open ? ShotMenu.Aim() : ButtonAim);
         if (!open)
         {
-            if (!inTitle) menu.Button(new Rect(0.005f, 0.935f, 0.11f, 0.055f), "メニュー[Tab]", Toggle, 0.022f);
+            if (!inTitle && !MatchJudge.IsStaging) menu.HudButton(new Rect(0.008f, 0.935f, 0.11f, 0.05f),
+                $"メニュー <size={Mathf.RoundToInt(Screen.height * 0.016f)}>Tab</size>", Toggle, 0.022f);
             return;
         }
         ShotMenu.Dim(0.93f);

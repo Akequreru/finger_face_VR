@@ -75,10 +75,10 @@ public class DisplayHandInput : MonoBehaviour
 
     void OnGUI()
     {
-        if (spawn.IsSelecting) return;
+        if (spawn.IsSelecting || MatchJudge.HidesOverlays) return;
         var area = PlayerScreen.AreaOf(screen);
         GUI.BeginGroup(area);
-        if (receiver.IsHideMode) DrawHiding(area.size);
+        if (receiver.IsHideMode && HandHudSettings.Current.showText) DrawHiding(area.size); // ふだんは、左下の自分の人型が半透明になる
         if (receiver.IsCommandMode) CommandModeOverlay.Draw(receiver.Move, character.IsMoving, area.size, character.IsDuel);
         GUI.EndGroup();
     }
@@ -92,7 +92,7 @@ public class DisplayHandInput : MonoBehaviour
             fontStyle = FontStyle.Bold,
         };
         style.normal.textColor = Color.white;
-        GUI.Label(new Rect(0, size.y * 0.08f, size.x, size.y * 0.1f),
+        GUI.Label(new Rect(0, size.y * 0.39f, size.x, size.y * 0.1f), // 上の真ん中のHUDと「見られている」の下
             character.IsMoving ? "隠れに移動中" : "隠れています", style);
     }
 

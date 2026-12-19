@@ -55,6 +55,9 @@ public class DisplayCharacter : MonoBehaviour
 
     /// <summary>遮蔽物が壊れて棒立ちになっている。移動も隠れることもできない。</summary>
     public bool IsStaggered => Time.time < staggerUntil;
+    /// <summary>よろけが終わるまでの秒数と、よろける長さ。</summary>
+    public float StaggerLeft => Mathf.Max(0f, staggerUntil - Time.time);
+    public float StaggerSeconds => IsDuel ? staggerSeconds : darumaStaggerSeconds;
     [Tooltip("遮蔽物が壊れたときに棒立ちになる秒数(ガンファイト)")]
     [SerializeField] float staggerSeconds = 1f;
     [Tooltip("だるまさんがころんだで、VRの弾で遮蔽物が壊れたときに棒立ちになる秒数。VRは壊したあと、次に撃てるまでに1.5秒ほどかかるので、それより長くする")]
@@ -63,9 +66,13 @@ public class DisplayCharacter : MonoBehaviour
 
     /// <summary>だるまさんがころんだで、遮蔽物を壊されてから、隠れきれずVRから必ず見える間。よろけている間も含む。</summary>
     public bool IsExposed => Time.time < exposedUntil;
+    /// <summary>IsExposedが終わるまでの秒数と、その長さ。</summary>
+    public float ExposedLeft => Mathf.Max(0f, exposedUntil - Time.time);
+    public float ExposedSeconds => Mathf.Max(darumaExposedSeconds, darumaStaggerSeconds);
     [Tooltip("だるまさんがころんだで、遮蔽物を壊されてよろけ始めてから、この秒数は隠れきれず、VRから必ず見える(目が疲れていても)。よろける秒数より長くする")]
     [SerializeField] float darumaExposedSeconds = 5f;
     float exposedUntil;
+    float staggerStart = float.NegativeInfinity;
 
     /// <summary>coverが壊れたら、よろけるか。ガンファイトは裏に隠れている人だけ、だるまさんがころんだは、グーに関係なく前にいる人全員</summary>
     public bool IsStaggeredBy(Cover cover) =>
@@ -75,8 +82,12 @@ public class DisplayCharacter : MonoBehaviour
 
     public void Stagger()
     {
-        staggerUntil = Time.time + (IsDuel ? staggerSeconds : darumaStaggerSeconds);
-        if (!IsDuel) exposedUntil = Time.time + Mathf.Max(darumaExposedSeconds, darumaStaggerSeconds);
+        staggerUntil = Time.time + StaggerSeconds;
+        if (!IsDuel)
+        {
+            exposedUntil = Time.time + ExposedSeconds;
+            staggerStart = Time.time; // 画面を揺らす(だるまさんがころんだのみ)
+        }
         IsHiding = false;
         heading = null;
         path.Clear();
@@ -194,6 +205,7 @@ public class DisplayCharacter : MonoBehaviour
         IsHiding = false;
         staggerUntil = 0f;
         exposedUntil = 0f;
+        staggerStart = float.NegativeInfinity;
         pan = 0f;
         lean = 0f;
         shift = 0f;
@@ -627,7 +639,18 @@ public class DisplayCharacter : MonoBehaviour
         gun.localPosition = turn * (BodyPose.Tilt(lean) * BodyPose.Lowered(gunRest, Height) + Vector3.back * (recoilDistance * recoil)) + slide;
         var eye = eyeCamera.transform; // 位置はCrouchが毎コマ戻すので、ここで回した位置にする
         eye.localPosition = turn * (eye.localPosition - slide) + slide;
-        eye.localRotation = turn;
+        eye.localRotation = turn * StaggerShake();
+    }
+
+    /// <summary>遮蔽物を壊された直後の、視点の揺れ。大きさと長さは HandHudSettings で変える。</summary>
+    Quaternion StaggerShake()
+    {
+        var settings = HandHudSettings.Current;
+        float since = Time.time - staggerStart;
+        if (since >= settings.shakeSeconds || settings.shakeSeconds <= 0f) return Quaternion.identity;
+        float amount = settings.shakeDegrees * (1f - since / settings.shakeSeconds);
+        float t = Time.time * 25f;
+        return Quaternion.Euler((Mathf.PerlinNoise(t, 0.3f) - 0.5f) * 2f * amount, (Mathf.PerlinNoise(0.7f, t) - 0.5f) * 2f * amount, 0f);
     }
 
     // リロード音の山に合わせた時点(秒)

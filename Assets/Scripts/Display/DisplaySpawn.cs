@@ -309,7 +309,7 @@ public class DisplaySpawn : MonoBehaviour
 
     void OnGUI()
     {
-        if (!IsSelecting) return;
+        if (!IsSelecting || MatchJudge.HidesOverlays) return; // 勝敗の演出は画面全体で出す
         var area = PlayerScreen.AreaOf(screen);
         var style = new GUIStyle(GUI.skin.label)
         {

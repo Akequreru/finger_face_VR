@@ -87,6 +87,7 @@ public class OnlineMatch : MonoBehaviour
             vr.gameObject.SetActive(false); // 画面も操作も要らない。だるまの姿(VRFigure)は、この向きに合わせて回る
             for (int i = 0; i < room.Ids.Length; i++)
                 AddHand(room.Ids[i], players[i]);
+            ShowOnHandHud(players[0].GetComponent<DisplayLives>().MaxLives);
             // デモの撮影用に、だるまの目に映っているものをDisplay 2に出す(エディタか、-vrviewを付けたとき)
             if (VRMirrorView.Enabled)
             {
@@ -198,11 +199,45 @@ public class OnlineMatch : MonoBehaviour
     readonly List<DarumaHud> huds = new List<DarumaHud>();
     List<byte> hudRows;
 
+    /// <summary>手側の画面のHUD(HandHud)に、届いただるまの状態と、全員の残機を出す。</summary>
+    void ShowOnHandHud(int maxLives)
+    {
+        HandHud.DarumaSource = () =>
+        {
+            if (vrStates.IsEmpty) return null;
+            var s = vrStates.Latest; // 振り向きの文字と同じく、遅らせずに出す
+            return new HandHud.Daruma
+            {
+                Facing = s.Turn != DarumaTurnController.TurnState.Back,
+                Tired = s.Tired,
+                Watch = VRState.FromByte(s.Watch),
+                Ammo = s.Ammo,
+                MaxAmmo = attack.UsesAmmo ? attack.maxAmmo : 0,
+                Hp = health.Hp,
+                MaxHp = health.MaxHp,
+            };
+        };
+        HandHud.MembersSource = () => HandIds().OrderBy(id => id).Select(id => new HandHud.Member
+        {
+            Character = hands.Find(h => h.id == id).character,
+            Label = $"P{id + 1}",
+            Color = HandColors[id],
+            Lives = handLives.TryGetValue(id, out int lives) ? lives : maxLives,
+            MaxLives = maxLives,
+        });
+    }
+    readonly Dictionary<byte, int> handLives = new Dictionary<byte, int>(); // Killedで届いた残機
+    byte? lastOut;
+
     /// <summary>審判が決めたことを、この端末に反映する。</summary>
     void Apply(GameEvent e)
     {
         if (e.Type == GameEventType.Killed)
+        {
+            handLives[e.Id] = e.Value;
+            if (e.Value == 0) lastOut = e.Id; // 全員脱落の演出で、最後に脱落した人を映す
             foreach (var hud in huds) hud.SetLives(hudRows.IndexOf(e.Id), e.Value);
+        }
         var mine = hands.Find(h => h.id == e.Id).character; // この端末の人でなければnull
         switch (e.Type)
         {
@@ -240,7 +275,22 @@ public class OnlineMatch : MonoBehaviour
             _ => ("試合終了", "だるまの接続が切れました"),
         };
         if (reason == OverReason.VRDown) health.SetHp(0);
-        board.Finish(winner, text);
+        var shot = reason switch
+        {
+            OverReason.VRDown => MatchJudge.DarumaShot(),
+            OverReason.Goal => ShotOf(FinishShot.Kind.Goal, id),
+            OverReason.Eliminated when lastOut != null => ShotOf(FinishShot.Kind.Eliminated, lastOut.Value),
+            _ => default,
+        };
+        board.Finish(winner, text, shot);
+    }
+
+    /// <summary>その人を映す。この端末の人ならそのキャラ、ほかの端末の人なら届いた姿。</summary>
+    FinishShot ShotOf(FinishShot.Kind kind, byte id)
+    {
+        var mine = hands.Find(h => h.id == id).character;
+        if (mine != null) return new FinishShot(kind, mine.transform);
+        return remotes.TryGetValue(id, out var remote) ? new FinishShot(kind, remote.transform, remote.Renderers) : default;
     }
 
     void ShowScore(MatchScore score)
@@ -288,6 +338,8 @@ public class OnlineMatch : MonoBehaviour
     void OnDestroy()
     {
         AlternateObjectVisibility.SharedClock = null;
+        HandHud.DarumaSource = null;
+        HandHud.MembersSource = null;
         if (room == null) return;
         room.HandReceived -= OnHand;
         room.VRReceived -= OnVR;
@@ -417,6 +469,7 @@ public class OnlineMatch : MonoBehaviour
         if (IsVR) return delay;
         if (room.Players.All(p => p.Id != Messages.VRPlayerId)) return "だるまの接続が切れました";
         if (vrStates.IsEmpty) return $"だるまを待っています　　{delay}";
+        if (HandHud.ShownCount > 0) return delay; // だるまの向き・目・弾は、HUDのアイコンと弾で分かる
         var vrState = vrStates.Latest;
         // 止まるのが間に合うように、振り向きの文字は遅らせずに出す
         string turn = vrState.Turn == DarumaTurnController.TurnState.Back ? "背中を向けている"
